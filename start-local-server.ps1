@@ -1,4 +1,4 @@
-# ==============================================================================
+﻿# ==============================================================================
 # CarVitals - 本地服務一鍵啟動程序 (Local Server Launcher)
 # 維護者 / 製作者: Office of William
 # ==============================================================================
@@ -29,9 +29,9 @@ $EnvFile = Join-Path $AppDir ".env.local"
 if (-not (Test-Path $EnvFile)) {
     Write-Host "[警告] 未找到 .env.local 環境變數檔案！" -ForegroundColor Yellow
     Write-Host "       請確認是否已設定 TURSO_DATABASE_URL 與 TURSO_AUTH_TOKEN。" -ForegroundColor Yellow
-    $ExampleEnv = Join-Path $AppDir "_env_local_example"
+    $ExampleEnv = Join-Path $AppDir ".env.example"
     if (Test-Path $ExampleEnv) {
-        Write-Host "       已為您複製 _env_local_example -> .env.local，請記得補齊金鑰。" -ForegroundColor Yellow
+        Write-Host "       已為您複製 .env.example -> .env.local，請記得補齊金鑰。" -ForegroundColor Yellow
         Copy-Item $ExampleEnv $EnvFile
     }
 } else {
@@ -59,11 +59,9 @@ if ($portInUse) {
     Write-Host "       若是先前的 Node / Next.js 伺服器，可能需要重新啟動以套用更新。" -ForegroundColor Yellow
     $choice = Read-Host "       是否要自動清理舊的 3001 Port 伺服器程序並重啟？ (Y/N，預設 Y)"
     if ($choice -eq "" -or $choice -match "^[Yy]") {
-        foreach ($conn in $portInUse) {
-            $procId = $conn.OwningProcess
-            if ($procId -and $procId -ne $PID) {
-                Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
-            }
+        $pidsToStop = $portInUse | Select-Object -ExpandProperty OwningProcess -Unique | Where-Object { $_ -and $_ -ne 0 -and $_ -ne $PID }
+        foreach ($procId in $pidsToStop) {
+            Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
         }
         Start-Sleep -Seconds 1
         Write-Host "       已釋放 Port 3001，準備啟動服務。" -ForegroundColor Green
