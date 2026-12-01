@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { Receipt, Calendar, Gauge, DollarSign, Plus, X, Search, PieChart, Pencil, Trash2 } from 'lucide-react';
 import { usePreferences } from '@/components/PreferencesProvider';
+import ExpenseCharts from './ExpenseCharts';
 import { convertDistance, getDistanceUnitLabel, formatCurrency, getCurrencySymbol } from '@/lib/preferences';
 
 interface Vehicle {
@@ -362,6 +363,15 @@ export default function ExpenseClient({ locale }: { locale: string }) {
             </div>
           </div>
         </div>
+      )}
+
+      {/* 歷年支出與類別佔比視覺圖表 */}
+      {!loading && records.length > 0 && stats && (
+        <ExpenseCharts
+          records={records}
+          categoryTotals={stats.categoryTotals}
+          totalSpent={stats.totalSpent}
+        />
       )}
 
       {/* 分類快速標籤 */}

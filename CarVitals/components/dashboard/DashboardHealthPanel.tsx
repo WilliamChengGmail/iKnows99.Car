@@ -6,6 +6,7 @@ import { Car, Wrench, AlertTriangle, CheckCircle, ShieldAlert, Clock, Gauge } fr
 import type { ComponentHealth } from '@/lib/health';
 import { usePreferences } from '@/components/PreferencesProvider';
 import { convertDistance, getDistanceUnitLabel } from '@/lib/preferences';
+import DashboardAnalyticsCharts from './DashboardAnalyticsCharts';
 
 export default function DashboardHealthPanel({
   locale,
@@ -171,6 +172,9 @@ export default function DashboardHealthPanel({
           </div>
         </div>
       )}
+
+      {/* 2.5 養護支出趨勢與花費結構統計圖表 */}
+      <DashboardAnalyticsCharts vehicleId={selectedVehicleId} />
 
       {/* 3. 各零件即時消耗進度條面板 */}
       <div className="rounded-3xl border border-border bg-card shadow-sm overflow-hidden">

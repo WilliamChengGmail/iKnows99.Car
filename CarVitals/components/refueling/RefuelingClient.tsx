@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { Fuel, Calendar, Gauge, DollarSign, Plus, X, Search, TrendingUp, Zap, AlertCircle, Pencil, Trash2 } from 'lucide-react';
 import { usePreferences } from '@/components/PreferencesProvider';
+import RefuelingCharts from './RefuelingCharts';
 import {
   convertDistance,
   getDistanceUnitLabel,
@@ -393,6 +394,11 @@ export default function RefuelingClient({ locale }: { locale: string }) {
             </div>
           </div>
         </div>
+      )}
+
+      {/* 油耗與油價走勢圖表 */}
+      {!loading && records.length > 0 && stats && (
+        <RefuelingCharts records={records} avgEfficiency={stats.avgEfficiency} />
       )}
 
       {/* 搜尋與清單 */}
