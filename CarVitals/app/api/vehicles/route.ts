@@ -112,3 +112,80 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: error.message || '新增失敗' }, { status: 500 });
   }
 }
+
+export async function PUT(request: Request) {
+  try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: '請先登入' }, { status: 401 });
+    }
+
+    const body = await request.json();
+    const {
+      vehicle_id,
+      nickname,
+      brand,
+      model,
+      current_mileage,
+      mileage_unit = 'km',
+      fuel_type = '95無鉛汽油',
+      displacement,
+    } = body;
+
+    if (!vehicle_id) {
+      return NextResponse.json({ error: '未指定車輛識別碼' }, { status: 400 });
+    }
+
+    const db = getDb();
+
+    // 驗證車輛是否存在與擁有權
+    const checkRes = await db.execute({
+      sql: 'SELECT user_id FROM vehicles WHERE vehicle_id = ? LIMIT 1',
+      args: [vehicle_id],
+    });
+
+    if (checkRes.rows.length === 0) {
+      return NextResponse.json({ error: '查無此車輛檔案' }, { status: 404 });
+    }
+
+    const ownerId = Number(checkRes.rows[0].user_id);
+    if (user.role !== 'admin' && ownerId !== user.userId) {
+      return NextResponse.json({ error: '無權限修改此車輛資料' }, { status: 403 });
+    }
+
+    await db.execute({
+      sql: `
+        UPDATE vehicles SET
+          nickname = ?,
+          brand = ?,
+          model = ?,
+          current_mileage = ?,
+          mileage_unit = ?,
+          fuel_type = ?,
+          displacement = ?,
+          updated_at = datetime('now')
+        WHERE vehicle_id = ?
+      `,
+      args: [
+        nickname !== undefined ? (nickname ? String(nickname).trim() : null) : null,
+        brand !== undefined ? (brand ? String(brand).trim() : null) : null,
+        model !== undefined ? (model ? String(model).trim() : null) : null,
+        current_mileage !== undefined ? Number(current_mileage) : 0,
+        mileage_unit || 'km',
+        fuel_type || '95無鉛汽油',
+        displacement !== undefined ? (displacement ? String(displacement).trim() : null) : null,
+        vehicle_id,
+      ],
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: '車籍資料已成功更新',
+      vehicle_id,
+    });
+  } catch (error: any) {
+    console.error('更新車輛資料失敗:', error);
+    return NextResponse.json({ error: error.message || '更新失敗' }, { status: 500 });
+  }
+}
+
