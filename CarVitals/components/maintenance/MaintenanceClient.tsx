@@ -1,12 +1,26 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Wrench, Calendar, Gauge, DollarSign, Plus, X, Search, ChevronRight, AlertCircle, Package } from 'lucide-react';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+import { Wrench, Calendar, Gauge, Plus, X, Search, ChevronRight, AlertCircle, Package, Pencil, Trash2 } from 'lucide-react';
+import { usePreferences } from '@/components/PreferencesProvider';
+import { convertDistance, getDistanceUnitLabel, formatCurrency, getCurrencySymbol } from '@/lib/preferences';
 
 export default function MaintenanceClient({ locale }: { locale: string }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const urlVehicleId = searchParams.get('vehicleId') || '';
+
+  const { preferences } = usePreferences();
+  const distUnit = preferences.distanceUnit;
+  const distLabel = getDistanceUnitLabel(distUnit);
+  const currency = preferences.currency;
+  const currencySymbol = getCurrencySymbol(currency);
+
   const [records, setRecords] = useState<any[]>([]);
   const [vehicles, setVehicles] = useState<any[]>([]);
-  const [selectedVehicleId, setSelectedVehicleId] = useState('');
+  const [selectedVehicleId, setSelectedVehicleId] = useState(urlVehicleId);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -15,16 +29,22 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
   const [activeItems, setActiveItems] = useState<any[]>([]);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
-  // 新增工單 Modal
+  // 新增 / 編輯工單 Modal
   const [showAddModal, setShowAddModal] = useState(false);
-  const [newVehicleId, setNewVehicleId] = useState('');
+  const [editingRecord, setEditingRecord] = useState<any>(null);
+  const [newVehicleId, setNewVehicleId] = useState(urlVehicleId);
   const [newDate, setNewDate] = useState(new Date().toISOString().split('T')[0]);
   const [newMileage, setNewMileage] = useState('');
   const [newTitle, setNewTitle] = useState('');
   const [newAmount, setNewAmount] = useState('');
+  const [newPaymentMethod, setNewPaymentMethod] = useState('現金');
   const [newNotes, setNewNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  // 刪除確認 Modal
+  const [deletingRecord, setDeletingRecord] = useState<any>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchRecords = async (vId = selectedVehicleId) => {
     try {
@@ -47,9 +67,10 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
       const res = await fetch('/api/vehicles');
       if (res.ok) {
         const data = await res.json();
-        setVehicles(data.vehicles || []);
-        if (data.vehicles?.length > 0 && !newVehicleId) {
-          setNewVehicleId(data.vehicles[0].vehicle_id);
+        const vList = data.vehicles || [];
+        setVehicles(vList);
+        if (vList.length > 0) {
+          setNewVehicleId((prev) => prev || urlVehicleId || vList[0].vehicle_id);
         }
       }
     } catch (e) {
@@ -59,11 +80,24 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
 
   useEffect(() => {
     fetchVehicles();
-    fetchRecords();
   }, []);
+
+  useEffect(() => {
+    setSelectedVehicleId(urlVehicleId);
+    if (urlVehicleId) {
+      setNewVehicleId(urlVehicleId);
+    }
+    fetchRecords(urlVehicleId);
+  }, [urlVehicleId]);
 
   const handleFilterVehicle = (vId: string) => {
     setSelectedVehicleId(vId);
+    if (vId) {
+      setNewVehicleId(vId);
+      router.replace(`${pathname}?vehicleId=${encodeURIComponent(vId)}`, { scroll: false });
+    } else {
+      router.replace(pathname, { scroll: false });
+    }
     fetchRecords(vId);
   };
 
@@ -83,14 +117,44 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
     }
   };
 
-  const handleCreateRecord = async (e: React.FormEvent) => {
+  const openCreateModal = () => {
+    setEditingRecord(null);
+    setNewVehicleId(selectedVehicleId || vehicles[0]?.vehicle_id || '');
+    setNewDate(new Date().toISOString().split('T')[0]);
+    setNewMileage('');
+    setNewTitle('');
+    setNewAmount('');
+    setNewPaymentMethod('現金');
+    setNewNotes('');
+    setError('');
+    setShowAddModal(true);
+  };
+
+  const openEditModal = (r: any) => {
+    setEditingRecord(r);
+    setNewVehicleId(r.vehicle_id);
+    setNewDate(r.record_date ? String(r.record_date).split(' ')[0] : new Date().toISOString().split('T')[0]);
+    setNewMileage(r.mileage !== undefined && r.mileage !== null ? String(r.mileage) : '');
+    setNewTitle(r.title || '');
+    setNewAmount(r.total_amount !== undefined && r.total_amount !== null ? String(r.total_amount) : '');
+    setNewPaymentMethod(r.payment_method || '現金');
+    setNewNotes(r.notes || '');
+    setError('');
+    setShowAddModal(true);
+  };
+
+  const handleSaveRecord = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setSubmitting(true);
 
     try {
-      const res = await fetch('/api/maintenance', {
-        method: 'POST',
+      const isEdit = !!editingRecord;
+      const endpoint = isEdit ? `/api/maintenance/${editingRecord.record_id}` : '/api/maintenance';
+      const method = isEdit ? 'PUT' : 'POST';
+
+      const res = await fetch(endpoint, {
+        method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           vehicle_id: newVehicleId,
@@ -98,23 +162,49 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
           mileage: newMileage ? Number(newMileage) : 0,
           title: newTitle,
           total_amount: newAmount ? Number(newAmount) : 0,
+          payment_method: newPaymentMethod,
           notes: newNotes,
         }),
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '新增失敗');
+      if (!res.ok) throw new Error(data.error || (isEdit ? '更新失敗' : '新增失敗'));
 
-      setNewTitle('');
-      setNewMileage('');
-      setNewAmount('');
-      setNewNotes('');
       setShowAddModal(false);
+      setEditingRecord(null);
+      if (activeRecord && isEdit && activeRecord.record_id === editingRecord.record_id) {
+        handleOpenDetail(editingRecord.record_id);
+      }
       fetchRecords(selectedVehicleId);
+      fetchVehicles();
     } catch (err: any) {
       setError(err.message);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleDeleteRecord = async () => {
+    if (!deletingRecord) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/maintenance/${deletingRecord.record_id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || '刪除失敗');
+      }
+      if (activeRecord?.record_id === deletingRecord.record_id) {
+        setActiveRecord(null);
+      }
+      setDeletingRecord(null);
+      fetchRecords(selectedVehicleId);
+      fetchVehicles();
+    } catch (err: any) {
+      console.error(err);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -141,7 +231,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
         </div>
 
         <button
-          onClick={() => setShowAddModal(true)}
+          onClick={openCreateModal}
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-bold shadow-md shadow-primary/20 transition-all cursor-pointer w-fit"
         >
           <Plus className="h-4 w-4" />
@@ -231,7 +321,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                       </span>
                       {r.mileage > 0 && (
                         <span className="flex items-center gap-1 font-mono">
-                          <Gauge className="h-3.5 w-3.5" /> {Number(r.mileage).toLocaleString()} km
+                          <Gauge className="h-3.5 w-3.5" /> {convertDistance(Number(r.mileage), distUnit).toLocaleString()} {distLabel}
                         </span>
                       )}
                       <span className="flex items-center gap-1">
@@ -241,13 +331,35 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between sm:justify-end gap-5">
-                  <div className="text-right">
+                <div className="flex items-center justify-between sm:justify-end gap-3">
+                  <div className="text-right mr-2">
                     <p className="text-[11px] text-muted-foreground">工單總金額</p>
                     <p className="text-lg font-black font-mono text-emerald-500">
-                      ${Number(r.total_amount || 0).toLocaleString()}
+                      {formatCurrency(Number(r.total_amount || 0), currency)}
                     </p>
                   </div>
+                  <button
+                    type="button"
+                    title="編輯工單"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openEditModal(r);
+                    }}
+                    className="p-2 rounded-xl border border-border bg-card hover:bg-primary/10 hover:text-primary hover:border-primary/30 text-muted-foreground transition-colors cursor-pointer"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    title="刪除工單"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setDeletingRecord(r);
+                    }}
+                    className="p-2 rounded-xl border border-border bg-card hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30 text-muted-foreground transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
                   <ChevronRight className="h-5 w-5 text-muted-foreground group-hover:translate-x-1 group-hover:text-primary transition-all" />
                 </div>
               </div>
@@ -269,16 +381,34 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                 <h3 className="text-xl font-black text-foreground mt-0.5">{activeRecord.title}</h3>
                 <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1">
                   <span>日期: {activeRecord.record_date}</span>
-                  <span>里程: {Number(activeRecord.mileage || 0).toLocaleString()} km</span>
+                  <span>里程: {convertDistance(Number(activeRecord.mileage || 0), distUnit).toLocaleString()} {distLabel}</span>
                   <span>付款方式: {activeRecord.payment_method || '現金'}</span>
                 </div>
               </div>
-              <button
-                onClick={() => setActiveRecord(null)}
-                className="p-1.5 rounded-lg text-muted-foreground hover:bg-muted transition-colors cursor-pointer"
-              >
-                <X className="h-5 w-5" />
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  title="編輯工單"
+                  onClick={() => openEditModal(activeRecord)}
+                  className="p-2 rounded-lg border border-border text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
+                >
+                  <Pencil className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  title="刪除工單"
+                  onClick={() => setDeletingRecord(activeRecord)}
+                  className="p-2 rounded-lg border border-border text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => setActiveRecord(null)}
+                  className="p-1.5 rounded-lg text-muted-foreground hover:bg-muted transition-colors cursor-pointer"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
             </div>
 
             {/* 零件工單細項表格 (8 欄詳細資訊) */}
@@ -311,10 +441,10 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                           <td className="px-3.5 py-3 font-bold text-foreground">{item.item_name}</td>
                           <td className="px-3 py-3 text-muted-foreground">{item.spec_detail || '-'}</td>
                           <td className="px-3 py-3 text-muted-foreground">{item.lifespan_date || '-'}</td>
-                          <td className="px-3 py-3 font-mono">{item.lifespan_mileage ? `${item.lifespan_mileage.toLocaleString()} km` : '-'}</td>
-                          <td className="px-3 py-3 text-right font-mono">${Number(item.unit_price || 0).toLocaleString()}</td>
+                          <td className="px-3 py-3 font-mono">{item.lifespan_mileage ? `${convertDistance(Number(item.lifespan_mileage), distUnit).toLocaleString()} ${distLabel}` : '-'}</td>
+                          <td className="px-3 py-3 text-right font-mono">{formatCurrency(Number(item.unit_price || 0), currency)}</td>
                           <td className="px-3 py-3 text-center font-mono">{item.quantity || 1}</td>
-                          <td className="px-3 py-3 text-right font-mono font-bold text-emerald-500">${Number(item.subtotal || 0).toLocaleString()}</td>
+                          <td className="px-3 py-3 text-right font-mono font-bold text-emerald-500">{formatCurrency(Number(item.subtotal || 0), currency)}</td>
                           <td className="px-3 py-3 text-muted-foreground">{item.remarks || '-'}</td>
                         </tr>
                       ))}
@@ -332,18 +462,18 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
 
             <div className="flex items-center justify-between pt-2 border-t border-border">
               <span className="text-sm font-bold text-foreground">工單合計金額</span>
-              <span className="text-xl font-black font-mono text-emerald-500">${Number(activeRecord.total_amount || 0).toLocaleString()}</span>
+              <span className="text-xl font-black font-mono text-emerald-500">{formatCurrency(Number(activeRecord.total_amount || 0), currency)}</span>
             </div>
           </div>
         </div>
       )}
 
-      {/* 新增工單 Modal */}
+      {/* 新增 / 編輯工單 Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="w-full max-w-lg rounded-3xl border border-border bg-card p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-foreground">登記保養工單</h3>
+              <h3 className="text-lg font-bold text-foreground">{editingRecord ? '編輯保養工單' : '登記保養工單'}</h3>
               <button onClick={() => setShowAddModal(false)} className="text-muted-foreground hover:bg-muted p-1 rounded-lg">
                 <X className="h-4 w-4" />
               </button>
@@ -356,17 +486,18 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
               </div>
             )}
 
-            <form onSubmit={handleCreateRecord} className="space-y-4 text-xs">
+            <form onSubmit={handleSaveRecord} className="space-y-4 text-xs">
               <div className="space-y-1">
                 <label className="font-bold text-muted-foreground">選擇車輛 *</label>
                 <select
                   value={newVehicleId}
+                  disabled={!!editingRecord}
                   onChange={(e) => setNewVehicleId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none disabled:opacity-60"
                 >
                   {vehicles.map((v) => (
                     <option key={v.vehicle_id} value={v.vehicle_id}>
-                      {v.plate_number} {v.nickname ? `(${v.nickname})` : ''} - 目前里程: {v.current_mileage?.toLocaleString()} km
+                      {v.plate_number} {v.nickname ? `(${v.nickname})` : ''} - 目前里程: {convertDistance(Number(v.current_mileage || 0), distUnit).toLocaleString()} {distLabel}
                     </option>
                   ))}
                 </select>
@@ -384,7 +515,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-bold text-muted-foreground">保養時里程 (km)</label>
+                  <label className="font-bold text-muted-foreground">保養時里程 (km 基準)</label>
                   <input
                     type="number"
                     value={newMileage}
@@ -407,15 +538,31 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                 />
               </div>
 
-              <div className="space-y-1">
-                <label className="font-bold text-muted-foreground">總金額 ($)</label>
-                <input
-                  type="number"
-                  value={newAmount}
-                  onChange={(e) => setNewAmount(e.target.value)}
-                  placeholder="例如: 2800"
-                  className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm font-mono focus:ring-2 focus:ring-primary focus:outline-none"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="font-bold text-muted-foreground">總金額 ({currencySymbol})</label>
+                  <input
+                    type="number"
+                    value={newAmount}
+                    onChange={(e) => setNewAmount(e.target.value)}
+                    placeholder="例如: 2800"
+                    className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm font-mono focus:ring-2 focus:ring-primary focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-bold text-muted-foreground">付款方式</label>
+                  <select
+                    value={newPaymentMethod}
+                    onChange={(e) => setNewPaymentMethod(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
+                  >
+                    <option value="現金">現金</option>
+                    <option value="信用卡">信用卡</option>
+                    <option value="轉帳">轉帳</option>
+                    <option value="行動支付">行動支付</option>
+                    <option value="其他">其他</option>
+                  </select>
+                </div>
               </div>
 
               <div className="space-y-1">
@@ -442,10 +589,39 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                   disabled={submitting}
                   className="px-5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold shadow-md shadow-primary/20 cursor-pointer disabled:opacity-50"
                 >
-                  {submitting ? '儲存中...' : '確認建立工單'}
+                  {submitting ? '儲存中...' : editingRecord ? '儲存修改' : '確認建立工單'}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* 刪除確認 Modal */}
+      {deletingRecord && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl space-y-4">
+            <h3 className="text-lg font-bold text-foreground">確認刪除保養工單？</h3>
+            <p className="text-sm text-muted-foreground">
+              即將刪除「<span className="font-bold text-foreground">{deletingRecord.title}</span>」（{deletingRecord.record_date}），其關聯之零件細項亦會一併移除且無法復原。
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeletingRecord(null)}
+                className="px-4 py-2 rounded-xl border border-border text-xs font-bold hover:bg-muted cursor-pointer"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleDeleteRecord}
+                className="px-4 py-2 rounded-xl bg-destructive text-destructive-foreground text-xs font-bold hover:bg-destructive/90 disabled:opacity-50 cursor-pointer"
+              >
+                {deleting ? '刪除中...' : '確認刪除'}
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -2,13 +2,21 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { Languages } from 'lucide-react';
+import { usePreferences } from '@/components/PreferencesProvider';
 
 export default function LanguageSwitcher({ currentLocale }: { currentLocale: string }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { preferences, applyPreferences } = usePreferences();
 
   const handleLocaleChange = (newLocale: string) => {
     if (newLocale === currentLocale) return;
+    applyPreferences({ ...preferences, locale: newLocale });
+    fetch('/api/user/preferences', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ preferences: { locale: newLocale } }),
+    }).catch(() => {});
     const newPath = pathname.replace(`/${currentLocale}`, `/${newLocale}`);
     router.push(newPath || `/${newLocale}`);
   };

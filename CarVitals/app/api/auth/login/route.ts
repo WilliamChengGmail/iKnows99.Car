@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { getDb } from '@/lib/db';
 import { signToken, COOKIE_NAME } from '@/lib/auth';
+import { mergePreferences } from '@/lib/preferences';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +16,7 @@ export async function POST(request: Request) {
 
     const db = getDb();
     const userRes = await db.execute({
-      sql: 'SELECT id, username, password_hash, role, theme_pref, locale_pref, is_active, must_change_password FROM users WHERE username = ? LIMIT 1',
+      sql: 'SELECT id, username, password_hash, role, theme_pref, locale_pref, preferences_json, is_active, must_change_password FROM users WHERE username = ? LIMIT 1',
       args: [username.trim()]
     });
 
@@ -40,13 +41,19 @@ export async function POST(request: Request) {
       args: [user.id]
     });
 
+    const userPrefs = mergePreferences(
+      user.preferences_json ? String(user.preferences_json) : null,
+      user.theme_pref ? String(user.theme_pref) : null,
+      user.locale_pref ? String(user.locale_pref) : null
+    );
+
     // 簽發 JWT Token
     const sessionData = {
       userId: Number(user.id),
       username: String(user.username),
       role: user.role as any,
-      themePref: String(user.theme_pref || 'dark'),
-      localePref: String(user.locale_pref || 'zh-TW'),
+      themePref: userPrefs.theme,
+      localePref: userPrefs.locale,
       mustChangePassword: Number(user.must_change_password) === 1,
     };
 
@@ -56,6 +63,7 @@ export async function POST(request: Request) {
       success: true,
       token,
       user: sessionData,
+      preferences: userPrefs,
       mustChangePassword: sessionData.mustChangePassword,
     });
 

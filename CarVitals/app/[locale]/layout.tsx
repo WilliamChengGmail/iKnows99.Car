@@ -3,6 +3,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale } from 'next-intl/server';
 import { locales } from '@/i18n';
 import { ThemeProvider } from '@/components/ThemeProvider';
+import { PreferencesProvider } from '@/components/PreferencesProvider';
 import Navbar from '@/components/layout/Navbar';
 
 export const dynamic = 'force-dynamic';
@@ -33,10 +34,12 @@ export default async function LocaleLayout({
         enableSystem
         disableTransitionOnChange
       >
-        <div className="relative flex min-h-screen flex-col">
-          <Navbar currentLocale={locale} />
-          <main className="flex-1">{children}</main>
-        </div>
+        <PreferencesProvider>
+          <div className="relative flex min-h-screen flex-col">
+            <Navbar currentLocale={locale} />
+            <main className="flex-1">{children}</main>
+          </div>
+        </PreferencesProvider>
       </ThemeProvider>
     </NextIntlClientProvider>
   );

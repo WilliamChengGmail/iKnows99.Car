@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { usePreferences } from '@/components/PreferencesProvider';
+import { convertDistance, getDistanceUnitLabel } from '@/lib/preferences';
 import {
   Car,
   Plus,
@@ -22,6 +24,9 @@ import {
 
 export default function VehiclesClient({ locale }: { locale: string }) {
   const router = useRouter();
+  const { preferences } = usePreferences();
+  const distUnit = preferences.distanceUnit;
+  const distLabel = getDistanceUnitLabel(distUnit);
   const [vehicles, setVehicles] = useState<any[]>([]);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -241,7 +246,7 @@ export default function VehiclesClient({ locale }: { locale: string }) {
                       <Gauge className="h-3 w-3" /> 目前里程
                     </span>
                     <p className="text-base font-extrabold font-mono text-foreground">
-                      {Number(v.current_mileage || 0).toLocaleString()} <span className="text-xs font-normal text-muted-foreground">{v.mileage_unit || 'km'}</span>
+                      {convertDistance(Number(v.current_mileage || 0), distUnit).toLocaleString()} <span className="text-xs font-normal text-muted-foreground">{distLabel}</span>
                     </p>
                   </div>
                   <div className="space-y-0.5">

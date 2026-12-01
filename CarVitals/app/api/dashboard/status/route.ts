@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { calculateComponentHealth, ComponentHealth } from '@/lib/health';
+import { mergePreferences } from '@/lib/preferences';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +18,18 @@ export async function GET(request: Request) {
 
     const db = getDb();
     const isAdmin = user.role === 'admin';
+
+    // 讀取使用者自訂預警閥值偏好
+    const prefRes = await db.execute({
+      sql: 'SELECT theme_pref, locale_pref, preferences_json FROM users WHERE id = ? LIMIT 1',
+      args: [user.userId],
+    });
+    const prefRow = prefRes.rows[0];
+    const userPrefs = mergePreferences(
+      prefRow?.preferences_json ? String(prefRow.preferences_json) : null,
+      prefRow?.theme_pref ? String(prefRow.theme_pref) : null,
+      prefRow?.locale_pref ? String(prefRow.locale_pref) : null
+    );
 
     // 取得使用者可存取的車輛
     let vehiclesQuery = '';
@@ -87,6 +100,8 @@ export async function GET(request: Request) {
         currentMileage,
         lifespanDaysInput: item.lifespan_date as string,
         lifespanMileageInput: item.lifespan_mileage as number,
+        warningMileageThreshold: userPrefs.alertMileageThreshold,
+        warningDaysThreshold: userPrefs.alertDaysThreshold,
       });
 
       componentHealthList.push(health);

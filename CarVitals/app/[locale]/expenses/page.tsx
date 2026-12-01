@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { setRequestLocale } from 'next-intl/server';
 import ExpenseClient from '@/components/expenses/ExpenseClient';
 
@@ -9,6 +10,10 @@ export default function ExpensesPage({
   params: { locale: string };
 }) {
   setRequestLocale(locale);
-  return <ExpenseClient locale={locale} />;
+  return (
+    <Suspense fallback={<div className="p-12 text-center text-muted-foreground text-sm">載入費用管理頁面中...</div>}>
+      <ExpenseClient locale={locale} />
+    </Suspense>
+  );
 }
 

@@ -1,7 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Receipt, Calendar, Gauge, DollarSign, Plus, X, Search, Tag, PieChart, ShieldAlert, Sparkles } from 'lucide-react';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+import { Receipt, Calendar, Gauge, DollarSign, Plus, X, Search, PieChart, Pencil, Trash2 } from 'lucide-react';
+import { usePreferences } from '@/components/PreferencesProvider';
+import { convertDistance, getDistanceUnitLabel, formatCurrency, getCurrencySymbol } from '@/lib/preferences';
 
 interface Vehicle {
   vehicle_id: string;
@@ -38,17 +41,29 @@ const CATEGORIES = [
 ];
 
 export default function ExpenseClient({ locale }: { locale: string }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const urlVehicleId = searchParams.get('vehicleId') || '';
+
+  const { preferences } = usePreferences();
+  const distUnit = preferences.distanceUnit;
+  const distLabel = getDistanceUnitLabel(distUnit);
+  const currency = preferences.currency;
+  const currencySymbol = getCurrencySymbol(currency);
+
   const [records, setRecords] = useState<ExpenseRecord[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
-  const [selectedVehicleId, setSelectedVehicleId] = useState('');
+  const [selectedVehicleId, setSelectedVehicleId] = useState(urlVehicleId);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [stats, setStats] = useState<{ totalSpent: number; totalRecords: number; categoryTotals: Record<string, number> } | null>(null);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
 
-  // 新增 Modal
+  // 新增 / 編輯 Modal
   const [showAddModal, setShowAddModal] = useState(false);
-  const [newVehicleId, setNewVehicleId] = useState('');
+  const [editingRecord, setEditingRecord] = useState<ExpenseRecord | null>(null);
+  const [newVehicleId, setNewVehicleId] = useState(urlVehicleId);
   const [newTitle, setNewTitle] = useState('');
   const [newCategory, setNewCategory] = useState('其他');
   const [newDate, setNewDate] = useState(new Date().toISOString().split('T')[0]);
@@ -59,6 +74,10 @@ export default function ExpenseClient({ locale }: { locale: string }) {
   const [newNotes, setNewNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  // 刪除確認 Modal
+  const [deletingRecord, setDeletingRecord] = useState<ExpenseRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchRecords = async (vId = selectedVehicleId, cat = selectedCategory) => {
     try {
@@ -88,9 +107,11 @@ export default function ExpenseClient({ locale }: { locale: string }) {
         const data = await res.json();
         const vList = data.vehicles || [];
         setVehicles(vList);
-        if (vList.length > 0 && !newVehicleId) {
-          setNewVehicleId(vList[0].vehicle_id);
-          setNewMileage(String(vList[0].current_mileage || ''));
+        if (vList.length > 0) {
+          const targetId = urlVehicleId || vList[0].vehicle_id;
+          setNewVehicleId((prev) => prev || targetId);
+          const targetCar = vList.find((v: Vehicle) => v.vehicle_id === targetId) || vList[0];
+          setNewMileage((prev) => prev || String(targetCar.current_mileage || ''));
         }
       }
     } catch (e) {
@@ -100,11 +121,24 @@ export default function ExpenseClient({ locale }: { locale: string }) {
 
   useEffect(() => {
     fetchVehicles();
-    fetchRecords();
   }, []);
+
+  useEffect(() => {
+    setSelectedVehicleId(urlVehicleId);
+    if (urlVehicleId) {
+      setNewVehicleId(urlVehicleId);
+    }
+    fetchRecords(urlVehicleId, selectedCategory);
+  }, [urlVehicleId]);
 
   const handleFilterVehicle = (vId: string) => {
     setSelectedVehicleId(vId);
+    if (vId) {
+      setNewVehicleId(vId);
+      router.replace(`${pathname}?vehicleId=${encodeURIComponent(vId)}`, { scroll: false });
+    } else {
+      router.replace(pathname, { scroll: false });
+    }
     fetchRecords(vId, selectedCategory);
   };
 
@@ -113,14 +147,50 @@ export default function ExpenseClient({ locale }: { locale: string }) {
     fetchRecords(selectedVehicleId, cat);
   };
 
-  const handleCreateRecord = async (e: React.FormEvent) => {
+  const openCreateModal = () => {
+    setEditingRecord(null);
+    const vId = selectedVehicleId || vehicles[0]?.vehicle_id || '';
+    const v = vehicles.find((item) => item.vehicle_id === vId);
+    setNewVehicleId(vId);
+    setNewTitle('');
+    setNewCategory('其他');
+    setNewDate(new Date().toISOString().split('T')[0]);
+    setNewTime('12:00');
+    setNewAmount('');
+    setNewMileage(v ? String(v.current_mileage || '') : '');
+    setNewPaymentMethod('現金');
+    setNewNotes('');
+    setError('');
+    setShowAddModal(true);
+  };
+
+  const openEditModal = (r: ExpenseRecord) => {
+    setEditingRecord(r);
+    setNewVehicleId(r.vehicle_id);
+    setNewTitle(r.title || '');
+    setNewCategory(r.expense_category || '其他');
+    setNewDate(r.expense_date ? String(r.expense_date).split(' ')[0] : new Date().toISOString().split('T')[0]);
+    setNewTime(r.expense_time || '12:00');
+    setNewAmount(r.total_amount !== undefined ? String(r.total_amount) : '');
+    setNewMileage(r.mileage ? String(r.mileage) : '');
+    setNewPaymentMethod(r.payment_method || '現金');
+    setNewNotes(r.notes || '');
+    setError('');
+    setShowAddModal(true);
+  };
+
+  const handleSaveRecord = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setSubmitting(true);
 
     try {
-      const res = await fetch('/api/expenses', {
-        method: 'POST',
+      const isEdit = !!editingRecord;
+      const endpoint = isEdit ? `/api/expenses/${editingRecord!.record_id}` : '/api/expenses';
+      const method = isEdit ? 'PUT' : 'POST';
+
+      const res = await fetch(endpoint, {
+        method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           vehicle_id: newVehicleId,
@@ -137,19 +207,38 @@ export default function ExpenseClient({ locale }: { locale: string }) {
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || '新增失敗');
+        throw new Error(data.error || (isEdit ? '更新失敗' : '新增失敗'));
       }
 
       setShowAddModal(false);
-      setNewTitle('');
-      setNewAmount('');
-      setNewNotes('');
+      setEditingRecord(null);
       fetchRecords(selectedVehicleId, selectedCategory);
       fetchVehicles();
     } catch (err: any) {
       setError(err.message);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleDeleteRecord = async () => {
+    if (!deletingRecord) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/expenses/${deletingRecord.record_id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || '刪除失敗');
+      }
+      setDeletingRecord(null);
+      fetchRecords(selectedVehicleId, selectedCategory);
+      fetchVehicles();
+    } catch (err: any) {
+      console.error(err);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -199,7 +288,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
           </p>
         </div>
         <button
-          onClick={() => setShowAddModal(true)}
+          onClick={openCreateModal}
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold shadow-lg shadow-primary/25 hover:bg-primary/90 transition-all active:scale-95"
         >
           <Plus className="h-5 w-5" />
@@ -245,7 +334,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                 <DollarSign className="h-4 w-4 text-emerald-500" />
               </div>
               <div className="mt-2 text-3xl font-black text-foreground">
-                NT$ {stats.totalSpent.toLocaleString()}
+                {formatCurrency(stats.totalSpent, currency)}
               </div>
             </div>
             <div className="mt-3 text-xs text-muted-foreground">
@@ -263,7 +352,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                 <div key={cat} className="p-2.5 rounded-xl bg-muted/30 border border-border/50">
                   <div className="text-xs text-muted-foreground font-medium">{cat}</div>
                   <div className="text-sm font-bold text-foreground mt-0.5">
-                    ${amount.toLocaleString()}
+                    {formatCurrency(amount, currency)}
                   </div>
                   <div className="text-[10px] text-muted-foreground mt-0.5">
                     {stats.totalSpent > 0 ? Math.round((amount / stats.totalSpent) * 100) : 0}%
@@ -334,6 +423,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                   <th className="py-3 px-4">金額</th>
                   <th className="py-3 px-4">付款方式</th>
                   <th className="py-3 px-4">備註</th>
+                  <th className="py-3 px-4 text-right">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -370,20 +460,40 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                       {r.mileage > 0 ? (
                         <div className="flex items-center gap-1">
                           <Gauge className="h-3.5 w-3.5" />
-                          <span>{r.mileage.toLocaleString()} km</span>
+                          <span>{convertDistance(Number(r.mileage), distUnit).toLocaleString()} {distLabel}</span>
                         </div>
                       ) : (
                         <span>--</span>
                       )}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap font-black text-foreground">
-                      NT$ {r.total_amount?.toLocaleString()}
+                      {formatCurrency(Number(r.total_amount || 0), currency)}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap text-xs text-muted-foreground">
                       {r.payment_method || '現金'}
                     </td>
                     <td className="py-3.5 px-4 text-xs text-muted-foreground max-w-xs truncate">
                       {r.notes || '--'}
+                    </td>
+                    <td className="py-3.5 px-4 whitespace-nowrap text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          title="編輯紀錄"
+                          onClick={() => openEditModal(r)}
+                          className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="刪除紀錄"
+                          onClick={() => setDeletingRecord(r)}
+                          className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -393,7 +503,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
         )}
       </div>
 
-      {/* 新增費用 Modal */}
+      {/* 新增 / 編輯費用 Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="relative w-full max-w-lg rounded-2xl bg-card border border-border shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
@@ -402,7 +512,9 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                 <div className="p-2 rounded-xl bg-primary/10 text-primary">
                   <Receipt className="h-5 w-5" />
                 </div>
-                <h3 className="font-bold text-lg text-foreground">新增費用項目</h3>
+                <h3 className="font-bold text-lg text-foreground">
+                  {editingRecord ? '編輯費用項目' : '新增費用項目'}
+                </h3>
               </div>
               <button
                 onClick={() => setShowAddModal(false)}
@@ -412,7 +524,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
               </button>
             </div>
 
-            <form onSubmit={handleCreateRecord} className="p-6 space-y-4">
+            <form onSubmit={handleSaveRecord} className="p-6 space-y-4">
               {error && (
                 <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-sm">
                   {error}
@@ -426,8 +538,9 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                 </label>
                 <select
                   value={newVehicleId}
+                  disabled={!!editingRecord}
                   onChange={(e) => setNewVehicleId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm font-medium focus:ring-2 focus:ring-primary/30"
+                  className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm font-medium focus:ring-2 focus:ring-primary/30 disabled:opacity-60"
                   required
                 >
                   {vehicles.map((v) => (
@@ -573,10 +686,39 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                   disabled={submitting}
                   className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 shadow-md shadow-primary/20"
                 >
-                  {submitting ? '儲存中...' : '確認登記'}
+                  {submitting ? '儲存中...' : editingRecord ? '儲存修改' : '確認登記'}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* 刪除確認 Modal */}
+      {deletingRecord && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl space-y-4">
+            <h3 className="text-lg font-bold text-foreground">確認刪除費用紀錄？</h3>
+            <p className="text-sm text-muted-foreground">
+              即將刪除「<span className="font-bold text-foreground">{deletingRecord.title}</span>」（{deletingRecord.expense_date} / {formatCurrency(deletingRecord.total_amount, currency)}），刪除後無法復原。
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeletingRecord(null)}
+                className="px-4 py-2 rounded-xl border border-border text-xs font-bold hover:bg-muted cursor-pointer"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleDeleteRecord}
+                className="px-4 py-2 rounded-xl bg-destructive text-destructive-foreground text-xs font-bold hover:bg-destructive/90 disabled:opacity-50 cursor-pointer"
+              >
+                {deleting ? '刪除中...' : '確認刪除'}
+              </button>
+            </div>
           </div>
         </div>
       )}

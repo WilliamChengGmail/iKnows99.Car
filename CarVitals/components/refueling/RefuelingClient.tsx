@@ -1,7 +1,19 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Fuel, Calendar, Gauge, DollarSign, Plus, X, Search, TrendingUp, Zap, ChevronRight, AlertCircle } from 'lucide-react';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+import { Fuel, Calendar, Gauge, DollarSign, Plus, X, Search, TrendingUp, Zap, AlertCircle, Pencil, Trash2 } from 'lucide-react';
+import { usePreferences } from '@/components/PreferencesProvider';
+import {
+  convertDistance,
+  getDistanceUnitLabel,
+  convertVolume,
+  getVolumeUnitLabel,
+  convertFuelEconomy,
+  getFuelEconomyUnitLabel,
+  formatCurrency,
+  getCurrencySymbol,
+} from '@/lib/preferences';
 
 interface Vehicle {
   vehicle_id: string;
@@ -39,16 +51,32 @@ interface Stats {
 }
 
 export default function RefuelingClient({ locale }: { locale: string }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const urlVehicleId = searchParams.get('vehicleId') || '';
+
+  const { preferences } = usePreferences();
+  const distUnit = preferences.distanceUnit;
+  const distLabel = getDistanceUnitLabel(distUnit);
+  const volUnit = preferences.volumeUnit;
+  const volLabel = getVolumeUnitLabel(volUnit);
+  const ecoUnit = preferences.fuelEconomyUnit;
+  const ecoLabel = getFuelEconomyUnitLabel(ecoUnit);
+  const currency = preferences.currency;
+  const currencySymbol = getCurrencySymbol(currency);
+
   const [records, setRecords] = useState<RefuelRecord[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
-  const [selectedVehicleId, setSelectedVehicleId] = useState('');
+  const [selectedVehicleId, setSelectedVehicleId] = useState(urlVehicleId);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
 
-  // 新增 Modal 狀態
+  // 新增 / 編輯 Modal 狀態
   const [showAddModal, setShowAddModal] = useState(false);
-  const [newVehicleId, setNewVehicleId] = useState('');
+  const [editingRecord, setEditingRecord] = useState<RefuelRecord | null>(null);
+  const [newVehicleId, setNewVehicleId] = useState(urlVehicleId);
   const [newDate, setNewDate] = useState(new Date().toISOString().split('T')[0]);
   const [newTime, setNewTime] = useState('12:00');
   const [newMileage, setNewMileage] = useState('');
@@ -60,6 +88,10 @@ export default function RefuelingClient({ locale }: { locale: string }) {
   const [newNotes, setNewNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  // 刪除確認 Modal
+  const [deletingRecord, setDeletingRecord] = useState<RefuelRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchRecords = async (vId = selectedVehicleId) => {
     try {
@@ -85,9 +117,11 @@ export default function RefuelingClient({ locale }: { locale: string }) {
         const data = await res.json();
         const vList = data.vehicles || [];
         setVehicles(vList);
-        if (vList.length > 0 && !newVehicleId) {
-          setNewVehicleId(vList[0].vehicle_id);
-          setNewMileage(String(vList[0].current_mileage || ''));
+        if (vList.length > 0) {
+          const targetId = urlVehicleId || vList[0].vehicle_id;
+          setNewVehicleId((prev) => prev || targetId);
+          const targetCar = vList.find((v: Vehicle) => v.vehicle_id === targetId) || vList[0];
+          setNewMileage((prev) => prev || String(targetCar.current_mileage || ''));
         }
       }
     } catch (e) {
@@ -97,12 +131,59 @@ export default function RefuelingClient({ locale }: { locale: string }) {
 
   useEffect(() => {
     fetchVehicles();
-    fetchRecords();
   }, []);
+
+  useEffect(() => {
+    setSelectedVehicleId(urlVehicleId);
+    if (urlVehicleId) {
+      setNewVehicleId(urlVehicleId);
+    }
+    fetchRecords(urlVehicleId);
+  }, [urlVehicleId]);
 
   const handleFilterVehicle = (vId: string) => {
     setSelectedVehicleId(vId);
+    if (vId) {
+      setNewVehicleId(vId);
+      router.replace(`${pathname}?vehicleId=${encodeURIComponent(vId)}`, { scroll: false });
+    } else {
+      router.replace(pathname, { scroll: false });
+    }
     fetchRecords(vId);
+  };
+
+  const openCreateModal = () => {
+    setEditingRecord(null);
+    const vId = selectedVehicleId || vehicles[0]?.vehicle_id || '';
+    const v = vehicles.find((item) => item.vehicle_id === vId);
+    setNewVehicleId(vId);
+    setNewDate(new Date().toISOString().split('T')[0]);
+    setNewTime('12:00');
+    setNewMileage(v ? String(v.current_mileage || '') : '');
+    setNewLiters('');
+    setNewUnitPrice('');
+    setNewTotalAmount('');
+    setNewFuelType('95無鉛');
+    setNewPaymentMethod('信用卡');
+    setNewNotes('');
+    setError('');
+    setShowAddModal(true);
+  };
+
+  const openEditModal = (r: RefuelRecord) => {
+    setEditingRecord(r);
+    setNewVehicleId(r.vehicle_id);
+    setNewDate(r.refuel_date ? String(r.refuel_date).split(' ')[0] : new Date().toISOString().split('T')[0]);
+    setNewTime(r.refuel_time || '12:00');
+    setNewMileage(r.mileage !== undefined ? String(r.mileage) : '');
+    setNewLiters(r.liters !== undefined ? String(r.liters) : '');
+    setNewUnitPrice(r.unit_price !== undefined ? String(r.unit_price) : '');
+    setNewTotalAmount(r.total_amount !== undefined ? String(r.total_amount) : '');
+    setNewFuelType(r.fuel_type || '95無鉛');
+    setNewPaymentMethod(r.payment_method || '信用卡');
+    setNewNotes(r.notes || '');
+    setError('');
+    setShowAddModal(true);
   };
 
   // 自動計算總金額
@@ -130,14 +211,18 @@ export default function RefuelingClient({ locale }: { locale: string }) {
     }
   };
 
-  const handleCreateRecord = async (e: React.FormEvent) => {
+  const handleSaveRecord = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setSubmitting(true);
 
     try {
-      const res = await fetch('/api/refueling', {
-        method: 'POST',
+      const isEdit = !!editingRecord;
+      const endpoint = isEdit ? `/api/refueling/${editingRecord!.record_id}` : '/api/refueling';
+      const method = isEdit ? 'PUT' : 'POST';
+
+      const res = await fetch(endpoint, {
+        method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           vehicle_id: newVehicleId,
@@ -155,20 +240,38 @@ export default function RefuelingClient({ locale }: { locale: string }) {
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || '新增失敗');
+        throw new Error(data.error || (isEdit ? '更新失敗' : '新增失敗'));
       }
 
       setShowAddModal(false);
-      setNewLiters('');
-      setNewUnitPrice('');
-      setNewTotalAmount('');
-      setNewNotes('');
+      setEditingRecord(null);
       fetchRecords(selectedVehicleId);
       fetchVehicles();
     } catch (err: any) {
       setError(err.message);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleDeleteRecord = async () => {
+    if (!deletingRecord) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/refueling/${deletingRecord.record_id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || '刪除失敗');
+      }
+      setDeletingRecord(null);
+      fetchRecords(selectedVehicleId);
+      fetchVehicles();
+    } catch (err: any) {
+      console.error(err);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -197,7 +300,7 @@ export default function RefuelingClient({ locale }: { locale: string }) {
           </p>
         </div>
         <button
-          onClick={() => setShowAddModal(true)}
+          onClick={openCreateModal}
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold shadow-lg shadow-primary/25 hover:bg-primary/90 transition-all active:scale-95"
         >
           <Plus className="h-5 w-5" />
@@ -242,7 +345,7 @@ export default function RefuelingClient({ locale }: { locale: string }) {
               <DollarSign className="h-4 w-4 text-emerald-500" />
             </div>
             <div className="mt-2 text-2xl font-black text-foreground">
-              NT$ {stats.totalSpent.toLocaleString()}
+              {formatCurrency(stats.totalSpent, currency)}
             </div>
             <div className="mt-1 text-xs text-muted-foreground">共 {stats.totalRecords} 筆紀錄</div>
           </div>
@@ -253,7 +356,7 @@ export default function RefuelingClient({ locale }: { locale: string }) {
               <Fuel className="h-4 w-4 text-amber-500" />
             </div>
             <div className="mt-2 text-2xl font-black text-foreground">
-              {stats.totalLiters.toLocaleString()} <span className="text-sm font-normal">L</span>
+              {convertVolume(stats.totalLiters, volUnit).toLocaleString()} <span className="text-sm font-normal">{volLabel}</span>
             </div>
             <div className="mt-1 text-xs text-muted-foreground">累計燃油消耗</div>
           </div>
@@ -264,8 +367,8 @@ export default function RefuelingClient({ locale }: { locale: string }) {
               <TrendingUp className="h-4 w-4 text-primary" />
             </div>
             <div className="mt-2 text-2xl font-black text-foreground flex items-baseline gap-1">
-              <span>{stats.avgEfficiency > 0 ? stats.avgEfficiency : '--'}</span>
-              <span className="text-sm font-normal text-muted-foreground">km/L</span>
+              <span>{stats.avgEfficiency > 0 ? convertFuelEconomy(stats.avgEfficiency, ecoUnit) : '--'}</span>
+              <span className="text-sm font-normal text-muted-foreground">{ecoLabel}</span>
             </div>
             <div className="mt-1 text-xs text-emerald-500 font-medium">
               {stats.avgEfficiency >= 12 ? '🍃 極佳省油' : stats.avgEfficiency >= 9 ? '⚡ 表現良好' : '正常市區水準'}
@@ -274,15 +377,19 @@ export default function RefuelingClient({ locale }: { locale: string }) {
 
           <div className="p-4 rounded-2xl bg-card border border-border shadow-sm">
             <div className="flex items-center justify-between text-muted-foreground text-xs font-medium">
-              <span>每公里油錢成本</span>
+              <span>每{distLabel}油錢成本</span>
               <Zap className="h-4 w-4 text-blue-500" />
             </div>
             <div className="mt-2 text-2xl font-black text-foreground flex items-baseline gap-1">
-              <span>NT$ {stats.avgCostPerKm > 0 ? stats.avgCostPerKm : '--'}</span>
-              <span className="text-sm font-normal text-muted-foreground">/km</span>
+              <span>
+                {stats.avgCostPerKm > 0
+                  ? `${currencySymbol} ${distUnit === 'mi' ? (Math.round((stats.avgCostPerKm / 0.621371) * 100) / 100) : stats.avgCostPerKm}`
+                  : '--'}
+              </span>
+              <span className="text-sm font-normal text-muted-foreground">/{distLabel}</span>
             </div>
             <div className="mt-1 text-xs text-muted-foreground">
-              統計行駛 {stats.totalDistance.toLocaleString()} km
+              統計行駛 {convertDistance(stats.totalDistance, distUnit).toLocaleString()} {distLabel}
             </div>
           </div>
         </div>
@@ -329,8 +436,9 @@ export default function RefuelingClient({ locale }: { locale: string }) {
                   <th className="py-3 px-4">加油量</th>
                   <th className="py-3 px-4">實付金額</th>
                   <th className="py-3 px-4">區間油耗</th>
-                  <th className="py-3 px-4">每公里成本</th>
+                  <th className="py-3 px-4">每{distLabel}成本</th>
                   <th className="py-3 px-4">付款 / 備註</th>
+                  <th className="py-3 px-4 text-right">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -354,11 +462,11 @@ export default function RefuelingClient({ locale }: { locale: string }) {
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <div className="flex items-center gap-1 font-semibold text-foreground">
                         <Gauge className="h-3.5 w-3.5 text-muted-foreground" />
-                        <span>{r.mileage?.toLocaleString()} km</span>
+                        <span>{convertDistance(Number(r.mileage || 0), distUnit).toLocaleString()} {distLabel}</span>
                       </div>
                       {r.trip_distance > 0 && (
                         <div className="text-xs text-primary font-medium pl-5">
-                          +{r.trip_distance.toLocaleString()} km
+                          +{convertDistance(r.trip_distance, distUnit).toLocaleString()} {distLabel}
                         </div>
                       )}
                     </td>
@@ -368,22 +476,22 @@ export default function RefuelingClient({ locale }: { locale: string }) {
                       </span>
                       {r.unit_price > 0 && (
                         <div className="text-xs text-muted-foreground mt-0.5 font-medium">
-                          ${r.unit_price} /L
+                          {currencySymbol}{r.unit_price} /L
                         </div>
                       )}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap font-bold text-foreground">
-                      {r.liters} L
+                      {convertVolume(Number(r.liters || 0), volUnit)} {volLabel}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <span className="font-black text-foreground">
-                        ${r.total_amount?.toLocaleString()}
+                        {formatCurrency(Number(r.total_amount || 0), currency)}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       {r.fuel_efficiency > 0 ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                          {r.fuel_efficiency} km/L
+                          {convertFuelEconomy(r.fuel_efficiency, ecoUnit)} {ecoLabel}
                         </span>
                       ) : (
                         <span className="text-xs text-muted-foreground">--</span>
@@ -392,7 +500,7 @@ export default function RefuelingClient({ locale }: { locale: string }) {
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       {r.cost_per_km > 0 ? (
                         <span className="text-xs font-semibold text-foreground">
-                          ${r.cost_per_km} /km
+                          {currencySymbol}{distUnit === 'mi' ? Math.round((r.cost_per_km / 0.621371) * 100) / 100 : r.cost_per_km} /{distLabel}
                         </span>
                       ) : (
                         <span className="text-xs text-muted-foreground">--</span>
@@ -402,6 +510,26 @@ export default function RefuelingClient({ locale }: { locale: string }) {
                       <span className="font-medium text-foreground">{r.payment_method || '信用卡'}</span>
                       {r.notes && <span className="ml-1.5 opacity-80">· {r.notes}</span>}
                     </td>
+                    <td className="py-3.5 px-4 whitespace-nowrap text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          title="編輯紀錄"
+                          onClick={() => openEditModal(r)}
+                          className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="刪除紀錄"
+                          onClick={() => setDeletingRecord(r)}
+                          className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -410,7 +538,7 @@ export default function RefuelingClient({ locale }: { locale: string }) {
         )}
       </div>
 
-      {/* 新增加油紀錄 Modal */}
+      {/* 新增 / 編輯加油紀錄 Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="relative w-full max-w-lg rounded-2xl bg-card border border-border shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
@@ -419,7 +547,9 @@ export default function RefuelingClient({ locale }: { locale: string }) {
                 <div className="p-2 rounded-xl bg-primary/10 text-primary">
                   <Fuel className="h-5 w-5" />
                 </div>
-                <h3 className="font-bold text-lg text-foreground">登記新加油紀錄</h3>
+                <h3 className="font-bold text-lg text-foreground">
+                  {editingRecord ? '編輯加油紀錄' : '登記新加油紀錄'}
+                </h3>
               </div>
               <button
                 onClick={() => setShowAddModal(false)}
@@ -429,7 +559,7 @@ export default function RefuelingClient({ locale }: { locale: string }) {
               </button>
             </div>
 
-            <form onSubmit={handleCreateRecord} className="p-6 space-y-4">
+            <form onSubmit={handleSaveRecord} className="p-6 space-y-4">
               {error && (
                 <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-sm flex items-center gap-2">
                   <AlertCircle className="h-4 w-4 shrink-0" />
@@ -444,14 +574,15 @@ export default function RefuelingClient({ locale }: { locale: string }) {
                 </label>
                 <select
                   value={newVehicleId}
+                  disabled={!!editingRecord}
                   onChange={(e) => handleVehicleSelectInModal(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm font-medium focus:ring-2 focus:ring-primary/30"
+                  className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm font-medium focus:ring-2 focus:ring-primary/30 disabled:opacity-60"
                   required
                 >
                   {vehicles.map((v) => (
                     <option key={v.vehicle_id} value={v.vehicle_id}>
                       {v.plate_number} {v.nickname ? `(${v.nickname})` : ''} - 目前里程:{' '}
-                      {v.current_mileage?.toLocaleString()} km
+                      {convertDistance(Number(v.current_mileage || 0), distUnit).toLocaleString()} {distLabel}
                     </option>
                   ))}
                 </select>
@@ -605,10 +736,39 @@ export default function RefuelingClient({ locale }: { locale: string }) {
                   disabled={submitting}
                   className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 shadow-md shadow-primary/20"
                 >
-                  {submitting ? '儲存中...' : '確認登記'}
+                  {submitting ? '儲存中...' : editingRecord ? '儲存修改' : '確認登記'}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* 刪除確認 Modal */}
+      {deletingRecord && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl space-y-4">
+            <h3 className="text-lg font-bold text-foreground">確認刪除加油紀錄？</h3>
+            <p className="text-sm text-muted-foreground">
+              即將刪除 {deletingRecord.plate_number} 於 <span className="font-bold text-foreground">{deletingRecord.refuel_date}</span> 的加油紀錄（{deletingRecord.liters} L / {formatCurrency(deletingRecord.total_amount, currency)}），刪除後無法復原。
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeletingRecord(null)}
+                className="px-4 py-2 rounded-xl border border-border text-xs font-bold hover:bg-muted cursor-pointer"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleDeleteRecord}
+                className="px-4 py-2 rounded-xl bg-destructive text-destructive-foreground text-xs font-bold hover:bg-destructive/90 disabled:opacity-50 cursor-pointer"
+              >
+                {deleting ? '刪除中...' : '確認刪除'}
+              </button>
+            </div>
           </div>
         </div>
       )}

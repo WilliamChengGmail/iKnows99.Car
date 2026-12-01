@@ -1,29 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { DEFAULT_PREFERENCES, mergePreferences } from '@/lib/preferences';
 
 export const dynamic = 'force-dynamic';
 
-const DEFAULT_PREFERENCES = {
-  theme: 'dark',
-  accentColor: 'blue',
-  locale: 'zh-TW',
-  distanceUnit: 'km',
-  volumeUnit: 'L',
-  fuelEconomyUnit: 'km/L',
-  currency: 'TWD',
-  defaultLanding: '/dashboard',
-  alertMileageThreshold: 1000,
-  alertDaysThreshold: 30,
-  modules: {
-    notifications: {
-      maintenanceAlerts: true,
-      fuelLogsReminder: true,
-    },
-  },
-};
-
-export async function GET(request: Request) {
+export async function GET() {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -41,25 +23,11 @@ export async function GET(request: Request) {
     }
 
     const row = result.rows[0];
-    let customPrefs: any = {};
-    if (row.preferences_json) {
-      try {
-        customPrefs = JSON.parse(String(row.preferences_json));
-      } catch (e) {
-        customPrefs = {};
-      }
-    }
-
-    const merged = {
-      ...DEFAULT_PREFERENCES,
-      ...customPrefs,
-      theme: customPrefs.theme || row.theme_pref || DEFAULT_PREFERENCES.theme,
-      locale: customPrefs.locale || row.locale_pref || DEFAULT_PREFERENCES.locale,
-      modules: {
-        ...DEFAULT_PREFERENCES.modules,
-        ...(customPrefs.modules || {}),
-      },
-    };
+    const merged = mergePreferences(
+      row.preferences_json ? String(row.preferences_json) : null,
+      row.theme_pref ? String(row.theme_pref) : null,
+      row.locale_pref ? String(row.locale_pref) : null
+    );
 
     return NextResponse.json({ preferences: merged });
   } catch (error: any) {
@@ -90,12 +58,12 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: '使用者不存在' }, { status: 404 });
     }
 
-    let currentPrefs: any = {};
-    try {
-      currentPrefs = JSON.parse(String(existingRes.rows[0].preferences_json || '{}'));
-    } catch (e) {
-      currentPrefs = {};
-    }
+    const row = existingRes.rows[0];
+    const currentPrefs = mergePreferences(
+      row.preferences_json ? String(row.preferences_json) : null,
+      row.theme_pref ? String(row.theme_pref) : null,
+      row.locale_pref ? String(row.locale_pref) : null
+    );
 
     const updatedPreferences = {
       ...DEFAULT_PREFERENCES,
@@ -105,6 +73,11 @@ export async function PUT(request: Request) {
         ...DEFAULT_PREFERENCES.modules,
         ...(currentPrefs.modules || {}),
         ...(incomingPrefs.modules || {}),
+        notifications: {
+          ...DEFAULT_PREFERENCES.modules.notifications,
+          ...(currentPrefs.modules?.notifications || {}),
+          ...(incomingPrefs.modules?.notifications || {}),
+        },
       },
     };
 

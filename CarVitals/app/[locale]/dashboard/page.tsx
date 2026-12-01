@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getCurrentUser } from '@/lib/auth';
@@ -233,7 +234,9 @@ export default async function DashboardPage({
       </div>
 
       {/* 車輛零件即時壽命面板 (核心即時健康監控) */}
-      <DashboardHealthPanel locale={locale} />
+      <Suspense fallback={<div className="p-8 text-center text-muted-foreground text-sm">載入車輛健康狀態中...</div>}>
+        <DashboardHealthPanel locale={locale} />
+      </Suspense>
     </div>
   );
 }

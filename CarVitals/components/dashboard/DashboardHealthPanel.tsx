@@ -1,16 +1,25 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Car, Wrench, AlertTriangle, CheckCircle, ShieldAlert, Clock, Gauge, ArrowRight } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
+import { Car, Wrench, AlertTriangle, CheckCircle, ShieldAlert, Clock, Gauge } from 'lucide-react';
 import type { ComponentHealth } from '@/lib/health';
+import { usePreferences } from '@/components/PreferencesProvider';
+import { convertDistance, getDistanceUnitLabel } from '@/lib/preferences';
 
 export default function DashboardHealthPanel({
   locale,
 }: {
   locale: string;
 }) {
+  const searchParams = useSearchParams();
+  const initialVehicleId = searchParams.get('vehicleId') || '';
+  const { preferences } = usePreferences();
+  const distUnit = preferences.distanceUnit;
+  const distLabel = getDistanceUnitLabel(distUnit);
+
   const [vehicles, setVehicles] = useState<any[]>([]);
-  const [selectedVehicleId, setSelectedVehicleId] = useState<string>('');
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string>(initialVehicleId);
   const [components, setComponents] = useState<ComponentHealth[]>([]);
   const [summary, setSummary] = useState({
     dangerCount: 0,
@@ -45,8 +54,8 @@ export default function DashboardHealthPanel({
   };
 
   useEffect(() => {
-    fetchHealthData();
-  }, []);
+    fetchHealthData(initialVehicleId || undefined);
+  }, [initialVehicleId]);
 
   const handleSelectVehicle = (vId: string) => {
     setSelectedVehicleId(vId);
@@ -127,9 +136,9 @@ export default function DashboardHealthPanel({
             <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">目前累計里程</span>
             <div className="my-2">
               <span className="text-2xl sm:text-3xl font-black font-mono text-foreground">
-                {Number(selectedVehicle.current_mileage || 0).toLocaleString()}
+                {convertDistance(Number(selectedVehicle.current_mileage || 0), distUnit).toLocaleString()}
               </span>
-              <span className="text-xs text-muted-foreground ml-1.5">{selectedVehicle.mileage_unit || 'km'}</span>
+              <span className="text-xs text-muted-foreground ml-1.5">{distLabel}</span>
             </div>
             <p className="text-[11px] text-muted-foreground">作為零件消耗計算基準</p>
           </div>
@@ -236,7 +245,7 @@ export default function DashboardHealthPanel({
                           )}
                           {c.lastReplacedMileage > 0 && (
                             <span className="flex items-center gap-1 font-mono">
-                              <Gauge className="h-3 w-3" /> @ {c.lastReplacedMileage.toLocaleString()} km
+                              <Gauge className="h-3 w-3" /> @ {convertDistance(c.lastReplacedMileage, distUnit).toLocaleString()} {distLabel}
                             </span>
                           )}
                         </div>
@@ -265,8 +274,8 @@ export default function DashboardHealthPanel({
                       <span className="font-mono">
                         {c.remainingKm !== null && (
                           c.remainingKm <= 0
-                            ? <span className="text-destructive font-bold">已逾期 {Math.abs(c.remainingKm).toLocaleString()} km</span>
-                            : <span>剩餘 {c.remainingKm.toLocaleString()} km</span>
+                            ? <span className="text-destructive font-bold">已逾期 {convertDistance(Math.abs(c.remainingKm), distUnit).toLocaleString()} {distLabel}</span>
+                            : <span>剩餘 {convertDistance(c.remainingKm, distUnit).toLocaleString()} {distLabel}</span>
                         )}
                         {c.remainingDays !== null && (
                           <span className="ml-2">

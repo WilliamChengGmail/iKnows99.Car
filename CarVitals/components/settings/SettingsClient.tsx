@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
+import { usePreferences } from '@/components/PreferencesProvider';
+import { UserPreferences } from '@/lib/preferences';
 import {
   Settings,
   Palette,
@@ -52,7 +54,8 @@ const ACCENT_COLORS = [
 
 export default function SettingsClient({ currentLocale }: { currentLocale: string }) {
   const router = useRouter();
-  const { theme, setTheme } = useTheme();
+  const { setTheme } = useTheme();
+  const { applyPreferences } = usePreferences();
 
   const [prefs, setPrefs] = useState<Preferences>({
     theme: 'dark',
@@ -108,10 +111,19 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
     fetchPreferences();
   }, []);
 
-  // 切換主題 (連動 next-themes)
+  // 切換主題 (連動 next-themes 與全站預覽)
   const handleThemeChange = (newTheme: string) => {
-    setPrefs((prev) => ({ ...prev, theme: newTheme }));
+    const nextPrefs = { ...prefs, theme: newTheme } as UserPreferences;
+    setPrefs(nextPrefs);
     setTheme(newTheme);
+    applyPreferences(nextPrefs);
+  };
+
+  // 切換強調色 (即時全站預覽)
+  const handleAccentChange = (accentId: string) => {
+    const nextPrefs = { ...prefs, accentColor: accentId } as UserPreferences;
+    setPrefs(nextPrefs);
+    applyPreferences(nextPrefs);
   };
 
   // 儲存偏好
@@ -133,6 +145,9 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
         throw new Error(data.error || '儲存失敗');
       }
 
+      const savedPrefs = data.preferences || prefs;
+      setPrefs(savedPrefs);
+      applyPreferences(savedPrefs);
       setSuccessMsg('個人環境偏好設定已成功更新並永久生效！');
 
       // 若語言變更，跳轉至對應 locale 路由
@@ -247,7 +262,7 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
                   <button
                     key={c.id}
                     type="button"
-                    onClick={() => setPrefs((prev) => ({ ...prev, accentColor: c.id }))}
+                    onClick={() => handleAccentChange(c.id)}
                     className={`p-3 rounded-xl border flex items-center gap-2.5 transition-all text-xs font-semibold ${
                       isSelected
                         ? 'border-primary bg-primary/10 text-foreground ring-2 ring-primary/20'

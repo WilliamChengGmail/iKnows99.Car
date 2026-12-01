@@ -60,8 +60,17 @@ export function calculateComponentHealth(params: {
   currentMileage: number;
   lifespanDaysInput?: string | number | null;
   lifespanMileageInput?: number | null;
+  warningMileageThreshold?: number;
+  warningDaysThreshold?: number;
 }): ComponentHealth {
-  const { itemName, lastDateStr, lastMileage, currentMileage } = params;
+  const {
+    itemName,
+    lastDateStr,
+    lastMileage,
+    currentMileage,
+    warningMileageThreshold = 1000,
+    warningDaysThreshold = 30,
+  } = params;
 
   // 1. 里程壽命
   let lifespanKm = params.lifespanMileageInput && params.lifespanMileageInput > 0
@@ -137,8 +146,8 @@ export function calculateComponentHealth(params: {
 
   const isKmExpired = remainingKm !== null && remainingKm <= 0;
   const isDaysExpired = remainingDays !== null && remainingDays <= 0;
-  const isKmWarning = remainingKm !== null && remainingKm <= 800;
-  const isDaysWarning = remainingDays !== null && remainingDays <= 30;
+  const isKmWarning = remainingKm !== null && remainingKm <= warningMileageThreshold;
+  const isDaysWarning = remainingDays !== null && remainingDays <= warningDaysThreshold;
 
   if (isKmExpired || isDaysExpired || percentageUsed >= 100) {
     status = 'danger';

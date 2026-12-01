@@ -3,9 +3,11 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Activity, Lock, User, Mail, ArrowRight, ShieldCheck, AlertCircle } from 'lucide-react';
+import { usePreferences } from '@/components/PreferencesProvider';
 
 export default function LoginForm({ locale }: { locale: string }) {
   const router = useRouter();
+  const { applyPreferences } = usePreferences();
   const [isRegister, setIsRegister] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -34,7 +36,15 @@ export default function LoginForm({ locale }: { locale: string }) {
         throw new Error(data.error || '操作失敗');
       }
 
-      router.push(`/${locale}/dashboard`);
+      if (data.preferences) {
+        applyPreferences(data.preferences);
+      }
+
+      const targetLocale = data.preferences?.locale || locale;
+      const targetLanding = data.preferences?.defaultLanding || '/dashboard';
+      const normalizedPath = targetLanding.startsWith('/') ? targetLanding : `/${targetLanding}`;
+
+      router.push(`/${targetLocale}${normalizedPath}`);
       router.refresh();
     } catch (err: any) {
       setError(err.message);
