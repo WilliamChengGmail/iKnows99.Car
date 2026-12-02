@@ -22,7 +22,8 @@ export async function GET(request: Request) {
         r.total_amount, r.payment_method, r.liters, r.unit_price, r.fuel_type,
         r.is_previous_missed, r.fuel_gauge_position, r.prev_mileage, r.trip_distance,
         r.fuel_efficiency, r.cost_per_km, r.notes, r.created_at,
-        v.plate_number, v.nickname
+        v.plate_number, v.nickname,
+        COALESCE((SELECT COUNT(*) FROM refueling_attachments a WHERE a.record_id = r.record_id), 0) as attachment_count
       FROM refueling_records r
       JOIN vehicles v ON r.vehicle_id = v.vehicle_id
     `;

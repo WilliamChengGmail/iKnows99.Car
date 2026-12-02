@@ -166,6 +166,11 @@ export async function DELETE(
     const vehicleId = String(record.vehicle_id);
 
     await db.execute({
+      sql: 'DELETE FROM refueling_attachments WHERE record_id = ?',
+      args: [params.recordId],
+    });
+
+    await db.execute({
       sql: 'DELETE FROM refueling_records WHERE record_id = ?',
       args: [params.recordId],
     });

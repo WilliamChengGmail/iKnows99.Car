@@ -21,7 +21,8 @@ export async function GET(request: Request) {
         r.record_id, r.vehicle_id, r.record_date, r.record_time, r.mileage,
         r.title, r.total_amount, r.payment_method, r.notes, r.created_at,
         v.plate_number, v.nickname,
-        COUNT(i.item_id) as item_count
+        COUNT(i.item_id) as item_count,
+        COALESCE((SELECT COUNT(*) FROM maintenance_attachments a WHERE a.record_id = r.record_id), 0) as attachment_count
       FROM maintenance_records r
       JOIN vehicles v ON r.vehicle_id = v.vehicle_id
       LEFT JOIN maintenance_items i ON r.record_id = i.record_id

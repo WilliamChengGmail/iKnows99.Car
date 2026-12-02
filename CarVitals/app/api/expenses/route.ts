@@ -21,7 +21,8 @@ export async function GET(request: Request) {
       SELECT 
         e.record_id, e.vehicle_id, e.expense_date, e.expense_time, e.mileage,
         e.title, e.expense_category, e.total_amount, e.payment_method, e.notes, e.created_at,
-        v.plate_number, v.nickname
+        v.plate_number, v.nickname,
+        COALESCE((SELECT COUNT(*) FROM expense_attachments a WHERE a.record_id = e.record_id), 0) as attachment_count
       FROM other_expense_records e
       JOIN vehicles v ON e.vehicle_id = v.vehicle_id
     `;

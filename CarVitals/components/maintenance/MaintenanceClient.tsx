@@ -2,9 +2,11 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
-import { Wrench, Calendar, Gauge, Plus, X, Search, ChevronRight, AlertCircle, Package, Pencil, Trash2 } from 'lucide-react';
+import { Wrench, Calendar, Gauge, Plus, X, Search, ChevronRight, AlertCircle, Package, Pencil, Trash2, Paperclip, Camera } from 'lucide-react';
 import { usePreferences } from '@/components/PreferencesProvider';
 import { convertDistance, getDistanceUnitLabel, formatCurrency, getCurrencySymbol } from '@/lib/preferences';
+import AttachmentManager from '@/components/common/AttachmentManager';
+import { uploadRecordAttachments } from '@/lib/image-compress';
 
 export default function MaintenanceClient({ locale }: { locale: string }) {
   const router = useRouter();
@@ -39,6 +41,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
   const [newAmount, setNewAmount] = useState('');
   const [newPaymentMethod, setNewPaymentMethod] = useState('現金');
   const [newNotes, setNewNotes] = useState('');
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -126,6 +129,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
     setNewAmount('');
     setNewPaymentMethod('現金');
     setNewNotes('');
+    setPendingFiles([]);
     setError('');
     setShowAddModal(true);
   };
@@ -139,6 +143,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
     setNewAmount(r.total_amount !== undefined && r.total_amount !== null ? String(r.total_amount) : '');
     setNewPaymentMethod(r.payment_method || '現金');
     setNewNotes(r.notes || '');
+    setPendingFiles([]);
     setError('');
     setShowAddModal(true);
   };
@@ -170,8 +175,14 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || (isEdit ? '更新失敗' : '新增失敗'));
 
+      const targetRecordId = isEdit ? editingRecord.record_id : data.record_id;
+      if (pendingFiles.length > 0 && targetRecordId) {
+        await uploadRecordAttachments('maintenance', targetRecordId, pendingFiles);
+      }
+
       setShowAddModal(false);
       setEditingRecord(null);
+      setPendingFiles([]);
       if (activeRecord && isEdit && activeRecord.record_id === editingRecord.record_id) {
         handleOpenDetail(editingRecord.record_id);
       }
@@ -327,6 +338,11 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                       <span className="flex items-center gap-1">
                         <Package className="h-3.5 w-3.5" /> {r.item_count || 0} 項零件細項
                       </span>
+                      {Number(r.attachment_count || 0) > 0 && (
+                        <span className="flex items-center gap-1 text-primary font-semibold">
+                          <Paperclip className="h-3.5 w-3.5" /> {r.attachment_count} 張單據
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -460,6 +476,14 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
               </div>
             )}
 
+            <div className="pt-2 border-t border-border">
+              <AttachmentManager
+                type="maintenance"
+                recordId={activeRecord.record_id}
+                onChanged={() => fetchRecords(selectedVehicleId)}
+              />
+            </div>
+
             <div className="flex items-center justify-between pt-2 border-t border-border">
               <span className="text-sm font-bold text-foreground">工單合計金額</span>
               <span className="text-xl font-black font-mono text-emerald-500">{formatCurrency(Number(activeRecord.total_amount || 0), currency)}</span>
@@ -471,7 +495,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
       {/* 新增 / 編輯工單 Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-3xl border border-border bg-card p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl border border-border bg-card p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-foreground">{editingRecord ? '編輯保養工單' : '登記保養工單'}</h3>
               <button onClick={() => setShowAddModal(false)} className="text-muted-foreground hover:bg-muted p-1 rounded-lg">
@@ -574,6 +598,54 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                   placeholder="保養廠名稱或注意事項"
                   className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
                 />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="font-bold text-muted-foreground flex items-center gap-1.5">
+                  <Camera className="h-3.5 w-3.5 text-primary" />
+                  附加單據 / 施工照片（選填，將自動壓縮上傳）
+                </label>
+                <label className="flex items-center justify-between px-3 py-2.5 rounded-xl border border-dashed border-border hover:border-primary/50 hover:bg-primary/5 transition-colors cursor-pointer">
+                  <span className="text-xs text-muted-foreground">
+                    {pendingFiles.length > 0
+                      ? `已選取 ${pendingFiles.length} 張照片，將於儲存工單時一併上傳`
+                      : '點擊選取圖片檔案（可多選）'}
+                  </span>
+                  <span className="px-2.5 py-1 rounded-lg bg-muted text-foreground font-bold text-[11px]">
+                    選擇照片
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      if (e.target.files) {
+                        setPendingFiles((prev) => [...prev, ...Array.from(e.target.files || [])]);
+                        e.target.value = '';
+                      }
+                    }}
+                  />
+                </label>
+                {pendingFiles.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {pendingFiles.map((f, idx) => (
+                      <span
+                        key={`${f.name}-${idx}`}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px] font-medium"
+                      >
+                        {f.name}
+                        <button
+                          type="button"
+                          onClick={() => setPendingFiles((prev) => prev.filter((_, i) => i !== idx))}
+                          className="hover:text-destructive cursor-pointer"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">

@@ -2,9 +2,11 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
-import { Receipt, Calendar, Gauge, DollarSign, Plus, X, Search, PieChart, Pencil, Trash2 } from 'lucide-react';
+import { Receipt, Calendar, Gauge, DollarSign, Plus, X, Search, PieChart, Pencil, Trash2, Paperclip, Camera } from 'lucide-react';
 import { usePreferences } from '@/components/PreferencesProvider';
 import ExpenseCharts from './ExpenseCharts';
+import AttachmentModal from '@/components/common/AttachmentModal';
+import { uploadRecordAttachments } from '@/lib/image-compress';
 import { convertDistance, getDistanceUnitLabel, formatCurrency, getCurrencySymbol } from '@/lib/preferences';
 
 interface Vehicle {
@@ -27,6 +29,7 @@ interface ExpenseRecord {
   total_amount: number;
   payment_method: string;
   notes: string;
+  attachment_count?: number;
 }
 
 const CATEGORIES = [
@@ -73,8 +76,12 @@ export default function ExpenseClient({ locale }: { locale: string }) {
   const [newMileage, setNewMileage] = useState('');
   const [newPaymentMethod, setNewPaymentMethod] = useState('現金');
   const [newNotes, setNewNotes] = useState('');
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  // 單據附件 Modal
+  const [attachmentRecord, setAttachmentRecord] = useState<ExpenseRecord | null>(null);
 
   // 刪除確認 Modal
   const [deletingRecord, setDeletingRecord] = useState<ExpenseRecord | null>(null);
@@ -161,6 +168,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
     setNewMileage(v ? String(v.current_mileage || '') : '');
     setNewPaymentMethod('現金');
     setNewNotes('');
+    setPendingFiles([]);
     setError('');
     setShowAddModal(true);
   };
@@ -176,6 +184,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
     setNewMileage(r.mileage ? String(r.mileage) : '');
     setNewPaymentMethod(r.payment_method || '現金');
     setNewNotes(r.notes || '');
+    setPendingFiles([]);
     setError('');
     setShowAddModal(true);
   };
@@ -211,6 +220,12 @@ export default function ExpenseClient({ locale }: { locale: string }) {
         throw new Error(data.error || (isEdit ? '更新失敗' : '新增失敗'));
       }
 
+      const targetRecordId = isEdit ? editingRecord!.record_id : data.record_id;
+      if (targetRecordId && pendingFiles.length > 0) {
+        await uploadRecordAttachments('expenses', targetRecordId, pendingFiles);
+      }
+
+      setPendingFiles([]);
       setShowAddModal(false);
       setEditingRecord(null);
       fetchRecords(selectedVehicleId, selectedCategory);
@@ -489,6 +504,19 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
+                          title="單據附件"
+                          onClick={() => setAttachmentRecord(r)}
+                          className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
+                            Number(r.attachment_count || 0) > 0
+                              ? 'border-primary/40 bg-primary/10 text-primary'
+                              : 'border-border text-muted-foreground hover:text-primary hover:bg-primary/10'
+                          }`}
+                        >
+                          <Paperclip className="h-3.5 w-3.5" />
+                          {Number(r.attachment_count || 0) > 0 && <span>{r.attachment_count}</span>}
+                        </button>
+                        <button
+                          type="button"
                           title="編輯紀錄"
                           onClick={() => openEditModal(r)}
                           className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
@@ -516,7 +544,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
       {/* 新增 / 編輯費用 Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="relative w-full max-w-lg rounded-2xl bg-card border border-border shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
+          <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-card border border-border shadow-2xl animate-in fade-in zoom-in duration-200">
             <div className="flex items-center justify-between p-5 border-b border-border bg-muted/20">
               <div className="flex items-center gap-2">
                 <div className="p-2 rounded-xl bg-primary/10 text-primary">
@@ -683,6 +711,54 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                 />
               </div>
 
+              <div>
+                <label className="block text-xs font-semibold text-muted-foreground mb-1.5 flex items-center gap-1.5">
+                  <Camera className="h-3.5 w-3.5 text-primary" />
+                  附加單據照片（選填，將自動壓縮上傳）
+                </label>
+                <label className="flex items-center justify-between px-3 py-2.5 rounded-xl border border-dashed border-border hover:border-primary/50 hover:bg-primary/5 transition-colors cursor-pointer">
+                  <span className="text-xs text-muted-foreground">
+                    {pendingFiles.length > 0
+                      ? `已選取 ${pendingFiles.length} 張照片，將於儲存時一併上傳`
+                      : '點擊選取收據 / 單據圖片（可多選）'}
+                  </span>
+                  <span className="px-2.5 py-1 rounded-lg bg-muted text-foreground font-bold text-[11px]">
+                    選擇照片
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      if (e.target.files) {
+                        setPendingFiles((prev) => [...prev, ...Array.from(e.target.files || [])]);
+                        e.target.value = '';
+                      }
+                    }}
+                  />
+                </label>
+                {pendingFiles.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1.5">
+                    {pendingFiles.map((f, idx) => (
+                      <span
+                        key={`${f.name}-${idx}`}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px] font-medium"
+                      >
+                        {f.name}
+                        <button
+                          type="button"
+                          onClick={() => setPendingFiles((prev) => prev.filter((_, i) => i !== idx))}
+                          className="hover:text-destructive cursor-pointer"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-border mt-4">
                 <button
                   type="button"
@@ -731,6 +807,19 @@ export default function ExpenseClient({ locale }: { locale: string }) {
             </div>
           </div>
         </div>
+      )}
+
+      {/* 單據附件管理 Modal */}
+      {attachmentRecord && (
+        <AttachmentModal
+          isOpen={!!attachmentRecord}
+          onClose={() => setAttachmentRecord(null)}
+          type="expenses"
+          recordId={attachmentRecord.record_id}
+          title={`${attachmentRecord.title} 單據`}
+          subtitle={`${attachmentRecord.plate_number} · ${attachmentRecord.expense_date} · ${formatCurrency(attachmentRecord.total_amount, currency)}`}
+          onChanged={() => fetchRecords(selectedVehicleId, selectedCategory)}
+        />
       )}
     </div>
   );

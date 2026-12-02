@@ -157,7 +157,12 @@ export async function DELETE(
     const { db, record } = authCheck;
     const vehicleId = String(record.vehicle_id);
 
-    // 先刪除子細項再刪除工單主檔
+    // 先刪除關聯單據附件與零件子細項，再刪除工單主檔
+    await db.execute({
+      sql: 'DELETE FROM maintenance_attachments WHERE record_id = ?',
+      args: [params.recordId],
+    });
+
     await db.execute({
       sql: 'DELETE FROM maintenance_items WHERE record_id = ?',
       args: [params.recordId],
