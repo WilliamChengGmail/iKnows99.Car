@@ -132,7 +132,7 @@ export default function AttachmentManager({
   return (
     <div className="space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
+        <h4 className="text-base font-bold text-foreground flex items-center gap-2">
           <ImageIcon className="h-4 w-4 text-primary" />
           單據與照片附件 ({attachments.length} 張)
         </h4>
@@ -150,7 +150,7 @@ export default function AttachmentManager({
             type="button"
             disabled={uploading}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold border border-primary/20 transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary text-xs sm:text-sm font-bold border border-primary/20 transition-colors cursor-pointer disabled:opacity-50"
           >
             {uploading ? (
               <>
@@ -185,8 +185,8 @@ export default function AttachmentManager({
           className="w-full py-6 px-4 rounded-2xl border-2 border-dashed border-border hover:border-primary/50 hover:bg-muted/30 transition-all flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer"
         >
           <Upload className="h-6 w-6 text-muted-foreground/60" />
-          <span className="text-xs font-semibold text-foreground">點擊選擇工單、發票或收據照片</span>
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-sm font-semibold text-foreground">點擊選擇工單、發票或收據照片</span>
+          <span className="text-xs text-muted-foreground">
             支援 JPG / PNG / WebP（自動最佳化壓縮，支援多張選取）
           </span>
         </button>
@@ -211,13 +211,13 @@ export default function AttachmentManager({
                 </div>
               </div>
 
-              <div className="p-2 flex items-center justify-between gap-1 text-[11px] bg-card">
+              <div className="p-2.5 flex items-center justify-between gap-1.5 text-xs bg-card">
                 <div className="truncate">
                   <div className="font-semibold text-foreground truncate">
                     {item.file_name || '單據照片'}
                   </div>
                   {item.file_size ? (
-                    <div className="text-[10px] text-muted-foreground">
+                    <div className="text-[11px] text-muted-foreground">
                       {formatFileSize(item.file_size)}
                     </div>
                   ) : null}

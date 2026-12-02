@@ -224,45 +224,45 @@ export default function VehiclesClient({ locale }: { locale: string }) {
                       <Car className="h-6 w-6" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-black text-foreground">{v.nickname || v.plate_number}</h3>
-                      <p className="text-xs text-muted-foreground">{v.brand} {v.model}</p>
+                      <h3 className="text-lg sm:text-xl font-black text-foreground">{v.nickname || v.plate_number}</h3>
+                      <p className="text-xs sm:text-sm text-muted-foreground">{v.brand} {v.model}</p>
                     </div>
                   </div>
-                  <span className="font-mono text-xs px-2.5 py-1 rounded-md bg-muted text-foreground font-bold">
+                  <span className="font-mono text-xs sm:text-sm px-2.5 py-1 rounded-md bg-muted text-foreground font-bold">
                     {v.plate_number}
                   </span>
                 </div>
 
                 {isAdmin && v.owner_username && (
-                  <div className="px-3 py-1.5 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-300 text-xs font-semibold flex items-center gap-1.5">
-                    <UserCheck className="h-3.5 w-3.5" />
+                  <div className="px-3 py-1.5 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-300 text-xs sm:text-sm font-semibold flex items-center gap-1.5">
+                    <UserCheck className="h-4 w-4" />
                     車主帳號: <span className="font-bold">{v.owner_username}</span>
                   </div>
                 )}
 
                 <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border/60">
                   <div className="space-y-0.5">
-                    <span className="text-[11px] text-muted-foreground flex items-center gap-1">
-                      <Gauge className="h-3 w-3" /> 目前里程
+                    <span className="text-xs text-muted-foreground flex items-center gap-1">
+                      <Gauge className="h-3.5 w-3.5" /> 目前里程
                     </span>
-                    <p className="text-base font-extrabold font-mono text-foreground">
-                      {convertDistance(Number(v.current_mileage || 0), distUnit).toLocaleString()} <span className="text-xs font-normal text-muted-foreground">{distLabel}</span>
+                    <p className="text-base sm:text-lg font-extrabold font-mono text-foreground">
+                      {convertDistance(Number(v.current_mileage || 0), distUnit).toLocaleString()} <span className="text-xs sm:text-sm font-normal text-muted-foreground">{distLabel}</span>
                     </p>
                   </div>
                   <div className="space-y-0.5">
-                    <span className="text-[11px] text-muted-foreground flex items-center gap-1">
-                      <Fuel className="h-3 w-3" /> 燃油種類
+                    <span className="text-xs text-muted-foreground flex items-center gap-1">
+                      <Fuel className="h-3.5 w-3.5" /> 燃油種類
                     </span>
-                    <p className="text-sm font-semibold text-foreground truncate">
+                    <p className="text-sm sm:text-base font-semibold text-foreground truncate">
                       {v.fuel_type || '無鉛汽油'}
                     </p>
                   </div>
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-border flex items-center justify-between text-xs">
-                <span className="text-muted-foreground text-[11px] flex items-center gap-1">
-                  <Calendar className="h-3 w-3" />
+              <div className="pt-3 border-t border-border flex items-center justify-between text-xs sm:text-sm">
+                <span className="text-muted-foreground flex items-center gap-1">
+                  <Calendar className="h-3.5 w-3.5" />
                   建檔: {v.created_at ? v.created_at.split(' ')[0] : '-'}
                 </span>
                 <button
@@ -414,7 +414,7 @@ export default function VehiclesClient({ locale }: { locale: string }) {
       {/* 愛車維護細節與快捷導覽 Modal */}
       {activeVehicle && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl border border-border bg-card p-6 sm:p-7 shadow-2xl space-y-6 animate-in fade-in zoom-in-95 duration-200">
+          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-2xl space-y-6 animate-in fade-in zoom-in-95 duration-200">
             {/* Modal 標題區 */}
             <div className="flex items-start justify-between border-b border-border pb-4">
               <div className="flex items-center gap-3">
@@ -423,14 +423,14 @@ export default function VehiclesClient({ locale }: { locale: string }) {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs px-2.5 py-0.5 rounded-md bg-muted text-foreground font-bold">
+                    <span className="font-mono text-xs sm:text-sm px-2.5 py-0.5 rounded-md bg-muted text-foreground font-bold">
                       {activeVehicle.plate_number}
                     </span>
-                    <h3 className="text-xl font-black text-foreground">
+                    <h3 className="text-xl sm:text-2xl font-black text-foreground">
                       {activeVehicle.nickname || activeVehicle.plate_number}
                     </h3>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-0.5">
+                  <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
                     車籍詳細資訊檢視、里程資料維護與專屬履歷快速導覽
                   </p>
                 </div>
@@ -444,23 +444,23 @@ export default function VehiclesClient({ locale }: { locale: string }) {
             </div>
 
             {/* 專屬履歷快捷跳轉區 (Quick Access) */}
-            <div className="space-y-2">
-              <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+            <div className="space-y-2.5">
+              <span className="text-xs sm:text-sm font-bold text-muted-foreground uppercase tracking-wider">
                 此車專屬履歷快捷查詢
               </span>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <button
                   type="button"
                   onClick={() => router.push(`/${locale}/maintenance?vehicleId=${activeVehicle.vehicle_id}`)}
-                  className="p-3 rounded-xl border border-border bg-muted/30 hover:bg-muted hover:border-primary/40 transition-all text-left flex items-center justify-between group/link cursor-pointer"
+                  className="p-3.5 rounded-xl border border-border bg-muted/30 hover:bg-muted hover:border-primary/40 transition-all text-left flex items-center justify-between group/link cursor-pointer"
                 >
-                  <div className="flex items-center gap-2">
-                    <div className="p-1.5 rounded-lg bg-blue-500/10 text-blue-500">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-2 rounded-lg bg-blue-500/10 text-blue-500">
                       <Wrench className="h-4 w-4" />
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-foreground">保養工單</div>
-                      <div className="text-[10px] text-muted-foreground">歷次保養與細項</div>
+                      <div className="text-sm font-bold text-foreground">保養工單</div>
+                      <div className="text-xs text-muted-foreground">歷次保養與細項</div>
                     </div>
                   </div>
                   <ChevronRight className="h-4 w-4 text-muted-foreground group-hover/link:translate-x-0.5 transition-transform" />
@@ -469,15 +469,15 @@ export default function VehiclesClient({ locale }: { locale: string }) {
                 <button
                   type="button"
                   onClick={() => router.push(`/${locale}/refueling?vehicleId=${activeVehicle.vehicle_id}`)}
-                  className="p-3 rounded-xl border border-border bg-muted/30 hover:bg-muted hover:border-primary/40 transition-all text-left flex items-center justify-between group/link cursor-pointer"
+                  className="p-3.5 rounded-xl border border-border bg-muted/30 hover:bg-muted hover:border-primary/40 transition-all text-left flex items-center justify-between group/link cursor-pointer"
                 >
-                  <div className="flex items-center gap-2">
-                    <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-500">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-2 rounded-lg bg-amber-500/10 text-amber-500">
                       <Fuel className="h-4 w-4" />
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-foreground">加油油耗</div>
-                      <div className="text-[10px] text-muted-foreground">油耗與油資花費</div>
+                      <div className="text-sm font-bold text-foreground">加油油耗</div>
+                      <div className="text-xs text-muted-foreground">油耗與油資花費</div>
                     </div>
                   </div>
                   <ChevronRight className="h-4 w-4 text-muted-foreground group-hover/link:translate-x-0.5 transition-transform" />
@@ -486,15 +486,15 @@ export default function VehiclesClient({ locale }: { locale: string }) {
                 <button
                   type="button"
                   onClick={() => router.push(`/${locale}/expenses?vehicleId=${activeVehicle.vehicle_id}`)}
-                  className="p-3 rounded-xl border border-border bg-muted/30 hover:bg-muted hover:border-primary/40 transition-all text-left flex items-center justify-between group/link cursor-pointer"
+                  className="p-3.5 rounded-xl border border-border bg-muted/30 hover:bg-muted hover:border-primary/40 transition-all text-left flex items-center justify-between group/link cursor-pointer"
                 >
-                  <div className="flex items-center gap-2">
-                    <div className="p-1.5 rounded-lg bg-purple-500/10 text-purple-500">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-2 rounded-lg bg-purple-500/10 text-purple-500">
                       <Receipt className="h-4 w-4" />
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-foreground">其他費用</div>
-                      <div className="text-[10px] text-muted-foreground">稅金/停車/保險</div>
+                      <div className="text-sm font-bold text-foreground">其他費用</div>
+                      <div className="text-xs text-muted-foreground">稅金/停車/保險</div>
                     </div>
                   </div>
                   <ChevronRight className="h-4 w-4 text-muted-foreground group-hover/link:translate-x-0.5 transition-transform" />

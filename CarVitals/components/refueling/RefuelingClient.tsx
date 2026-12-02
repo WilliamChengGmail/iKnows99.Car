@@ -455,19 +455,19 @@ export default function RefuelingClient({ locale }: { locale: string }) {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-muted/40 text-xs font-semibold text-muted-foreground uppercase border-b border-border">
+            <table className="w-full text-left text-sm sm:text-[15px]">
+              <thead className="bg-muted/40 text-xs sm:text-sm font-semibold text-muted-foreground uppercase border-b border-border">
                 <tr>
-                  <th className="py-3 px-4">加油日期 / 時間</th>
-                  <th className="py-3 px-4">車輛</th>
-                  <th className="py-3 px-4">目前里程</th>
-                  <th className="py-3 px-4">油品 / 單價</th>
-                  <th className="py-3 px-4">加油量</th>
-                  <th className="py-3 px-4">實付金額</th>
-                  <th className="py-3 px-4">區間油耗</th>
-                  <th className="py-3 px-4">每{distLabel}成本</th>
-                  <th className="py-3 px-4">付款 / 備註</th>
-                  <th className="py-3 px-4 text-right">操作</th>
+                  <th className="py-3.5 px-4">加油日期 / 時間</th>
+                  <th className="py-3.5 px-4">車輛</th>
+                  <th className="py-3.5 px-4">目前里程</th>
+                  <th className="py-3.5 px-4">油品 / 單價</th>
+                  <th className="py-3.5 px-4">加油量</th>
+                  <th className="py-3.5 px-4">實付金額</th>
+                  <th className="py-3.5 px-4">區間油耗</th>
+                  <th className="py-3.5 px-4">每{distLabel}成本</th>
+                  <th className="py-3.5 px-4">付款 / 備註</th>
+                  <th className="py-3.5 px-4 text-right">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -479,13 +479,13 @@ export default function RefuelingClient({ locale }: { locale: string }) {
                         <span>{r.refuel_date}</span>
                       </div>
                       {r.refuel_time && (
-                        <div className="text-xs text-muted-foreground pl-5">{r.refuel_time}</div>
+                        <div className="text-xs sm:text-sm text-muted-foreground pl-5">{r.refuel_time}</div>
                       )}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <span className="font-bold text-foreground">{r.plate_number}</span>
                       {r.nickname && (
-                        <span className="ml-1 text-xs text-muted-foreground">({r.nickname})</span>
+                        <span className="ml-1 text-xs sm:text-sm text-muted-foreground">({r.nickname})</span>
                       )}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
@@ -494,17 +494,17 @@ export default function RefuelingClient({ locale }: { locale: string }) {
                         <span>{convertDistance(Number(r.mileage || 0), distUnit).toLocaleString()} {distLabel}</span>
                       </div>
                       {r.trip_distance > 0 && (
-                        <div className="text-xs text-primary font-medium pl-5">
+                        <div className="text-xs sm:text-sm text-primary font-medium pl-5">
                           +{convertDistance(r.trip_distance, distUnit).toLocaleString()} {distLabel}
                         </div>
                       )}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
-                      <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-semibold">
+                      <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs sm:text-sm font-semibold">
                         {r.fuel_type || '95無鉛'}
                       </span>
                       {r.unit_price > 0 && (
-                        <div className="text-xs text-muted-foreground mt-0.5 font-medium">
+                        <div className="text-xs sm:text-sm text-muted-foreground mt-0.5 font-medium">
                           {currencySymbol}{r.unit_price} /L
                         </div>
                       )}
@@ -519,23 +519,23 @@ export default function RefuelingClient({ locale }: { locale: string }) {
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       {r.fuel_efficiency > 0 ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs sm:text-sm font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                           {convertFuelEconomy(r.fuel_efficiency, ecoUnit)} {ecoLabel}
                         </span>
                       ) : (
-                        <span className="text-xs text-muted-foreground">--</span>
+                        <span className="text-xs sm:text-sm text-muted-foreground">--</span>
                       )}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       {r.cost_per_km > 0 ? (
-                        <span className="text-xs font-semibold text-foreground">
+                        <span className="text-xs sm:text-sm font-semibold text-foreground">
                           {currencySymbol}{distUnit === 'mi' ? Math.round((r.cost_per_km / 0.621371) * 100) / 100 : r.cost_per_km} /{distLabel}
                         </span>
                       ) : (
-                        <span className="text-xs text-muted-foreground">--</span>
+                        <span className="text-xs sm:text-sm text-muted-foreground">--</span>
                       )}
                     </td>
-                    <td className="py-3.5 px-4 max-w-xs truncate text-xs text-muted-foreground">
+                    <td className="py-3.5 px-4 max-w-xs truncate text-xs sm:text-sm text-muted-foreground">
                       <span className="font-medium text-foreground">{r.payment_method || '信用卡'}</span>
                       {r.notes && <span className="ml-1.5 opacity-80">· {r.notes}</span>}
                     </td>

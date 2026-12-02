@@ -445,18 +445,18 @@ export default function ExpenseClient({ locale }: { locale: string }) {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-muted/40 text-xs font-semibold text-muted-foreground uppercase border-b border-border">
+            <table className="w-full text-left text-sm sm:text-[15px]">
+              <thead className="bg-muted/40 text-xs sm:text-sm font-semibold text-muted-foreground uppercase border-b border-border">
                 <tr>
-                  <th className="py-3 px-4">費用日期</th>
-                  <th className="py-3 px-4">車輛</th>
-                  <th className="py-3 px-4">類別</th>
-                  <th className="py-3 px-4">費用項目</th>
-                  <th className="py-3 px-4">相關里程</th>
-                  <th className="py-3 px-4">金額</th>
-                  <th className="py-3 px-4">付款方式</th>
-                  <th className="py-3 px-4">備註</th>
-                  <th className="py-3 px-4 text-right">操作</th>
+                  <th className="py-3.5 px-4">費用日期</th>
+                  <th className="py-3.5 px-4">車輛</th>
+                  <th className="py-3.5 px-4">類別</th>
+                  <th className="py-3.5 px-4">費用項目</th>
+                  <th className="py-3.5 px-4">相關里程</th>
+                  <th className="py-3.5 px-4">金額</th>
+                  <th className="py-3.5 px-4">付款方式</th>
+                  <th className="py-3.5 px-4">備註</th>
+                  <th className="py-3.5 px-4 text-right">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -468,18 +468,18 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                         <span>{r.expense_date}</span>
                       </div>
                       {r.expense_time && (
-                        <div className="text-xs text-muted-foreground pl-5">{r.expense_time}</div>
+                        <div className="text-xs sm:text-sm text-muted-foreground pl-5">{r.expense_time}</div>
                       )}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <span className="font-bold text-foreground">{r.plate_number}</span>
                       {r.nickname && (
-                        <span className="ml-1 text-xs text-muted-foreground">({r.nickname})</span>
+                        <span className="ml-1 text-xs sm:text-sm text-muted-foreground">({r.nickname})</span>
                       )}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <span
-                        className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold border ${getCategoryBadgeClass(
+                        className={`inline-block px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-semibold border ${getCategoryBadgeClass(
                           r.expense_category
                         )}`}
                       >
@@ -502,10 +502,10 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                     <td className="py-3.5 px-4 whitespace-nowrap font-black text-foreground">
                       {formatCurrency(Number(r.total_amount || 0), currency)}
                     </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap text-xs text-muted-foreground">
+                    <td className="py-3.5 px-4 whitespace-nowrap text-xs sm:text-sm text-muted-foreground">
                       {r.payment_method || '現金'}
                     </td>
-                    <td className="py-3.5 px-4 text-xs text-muted-foreground max-w-xs truncate">
+                    <td className="py-3.5 px-4 text-xs sm:text-sm text-muted-foreground max-w-xs truncate">
                       {r.notes || '--'}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap text-right">

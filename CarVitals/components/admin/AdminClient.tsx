@@ -206,8 +206,8 @@ export default function AdminClient({ locale }: { locale: string }) {
           <div className="p-12 text-center text-muted-foreground">載入使用者列表中...</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-muted/50 border-b border-border text-xs uppercase text-muted-foreground">
+            <table className="w-full text-left text-sm sm:text-[15px]">
+              <thead className="bg-muted/50 border-b border-border text-xs sm:text-sm uppercase text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3.5 font-bold">使用者帳號</th>
                   <th className="px-5 py-3.5 font-bold">權限角色</th>
@@ -224,11 +224,11 @@ export default function AdminClient({ locale }: { locale: string }) {
                     <td className="px-5 py-4 font-semibold text-foreground">
                       <div className="flex flex-col">
                         <span>{u.username}</span>
-                        {u.email && <span className="text-xs text-muted-foreground">{u.email}</span>}
+                        {u.email && <span className="text-xs sm:text-sm text-muted-foreground">{u.email}</span>}
                       </div>
                     </td>
                     <td className="px-5 py-4">
-                      <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                      <span className={`px-2.5 py-1 rounded-full text-xs sm:text-sm font-bold ${
                         u.role === 'admin'
                           ? 'bg-purple-500/10 text-purple-500 border border-purple-500/20'
                           : 'bg-blue-500/10 text-blue-500 border border-blue-500/20'
@@ -241,25 +241,25 @@ export default function AdminClient({ locale }: { locale: string }) {
                     </td>
                     <td className="px-5 py-4">
                       {u.is_active === 1 ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-emerald-500 font-bold">
-                          <Check className="h-3.5 w-3.5" /> 正常啟用
+                        <span className="inline-flex items-center gap-1 text-xs sm:text-sm text-emerald-500 font-bold">
+                          <Check className="h-4 w-4" /> 正常啟用
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-xs text-destructive font-bold">
-                          <X className="h-3.5 w-3.5" /> 已停用
+                        <span className="inline-flex items-center gap-1 text-xs sm:text-sm text-destructive font-bold">
+                          <X className="h-4 w-4" /> 已停用
                         </span>
                       )}
                     </td>
                     <td className="px-5 py-4">
                       {Number(u.must_change_password) === 1 ? (
-                        <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20">
+                        <span className="px-2.5 py-0.5 rounded text-xs font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20">
                           待更新密碼
                         </span>
                       ) : (
-                        <span className="text-xs text-muted-foreground">正常</span>
+                        <span className="text-xs sm:text-sm text-muted-foreground">正常</span>
                       )}
                     </td>
-                    <td className="px-5 py-4 text-xs text-muted-foreground">
+                    <td className="px-5 py-4 text-xs sm:text-sm text-muted-foreground">
                       {u.last_login_at || '尚未登入'}
                     </td>
                     <td className="px-5 py-4 text-right">
@@ -268,7 +268,7 @@ export default function AdminClient({ locale }: { locale: string }) {
                         <button
                           onClick={() => handleResetPassword(u.id, u.username)}
                           title="重置密碼並產生隨機臨時密碼"
-                          className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg border border-border hover:bg-muted text-foreground transition-all cursor-pointer font-medium"
+                          className="inline-flex items-center gap-1 text-xs sm:text-sm px-3 py-1.5 rounded-lg border border-border hover:bg-muted text-foreground transition-all cursor-pointer font-medium"
                         >
                           <KeyRound className="h-3.5 w-3.5 text-amber-500" />
                           重置密碼
@@ -278,7 +278,7 @@ export default function AdminClient({ locale }: { locale: string }) {
                         {u.username !== 'admin' && (
                           <button
                             onClick={() => handleToggleStatus(u.id, u.is_active)}
-                            className={`text-xs px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+                            className={`text-xs sm:text-sm px-3 py-1.5 rounded-lg border transition-all cursor-pointer ${
                               u.is_active === 1
                                 ? 'border-destructive/30 text-destructive hover:bg-destructive/10'
                                 : 'border-emerald-500/30 text-emerald-500 hover:bg-emerald-500/10'

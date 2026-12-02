@@ -110,31 +110,31 @@ export default async function DashboardPage({
             進入使用者與後台管理
           </Link>
         ) : (
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2.5 flex-wrap">
             <Link
               href={`/${locale}/refueling`}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-bold transition-all"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs sm:text-sm font-bold transition-all"
             >
               <Fuel className="h-4 w-4 text-amber-500" />
               加油油耗
             </Link>
             <Link
               href={`/${locale}/expenses`}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-bold transition-all"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs sm:text-sm font-bold transition-all"
             >
               <Receipt className="h-4 w-4 text-emerald-500" />
               其他費用
             </Link>
             <Link
               href={`/${locale}/maintenance`}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-bold transition-all"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs sm:text-sm font-bold transition-all"
             >
               <Wrench className="h-4 w-4 text-blue-500" />
               保養工單
             </Link>
             <Link
               href={`/${locale}/vehicles`}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold shadow-md shadow-primary/20 transition-all"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs sm:text-sm font-bold shadow-md shadow-primary/20 transition-all"
             >
               <PlusCircle className="h-4 w-4" />
               管理車籍

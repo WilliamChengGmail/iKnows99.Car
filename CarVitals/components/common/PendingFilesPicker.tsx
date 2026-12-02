@@ -44,8 +44,8 @@ export default function PendingFilesPicker({
 
   return (
     <div className="space-y-2">
-      <label className="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
-        <Camera className="h-3.5 w-3.5 text-primary" />
+      <label className="text-xs sm:text-sm font-bold text-muted-foreground flex items-center gap-1.5">
+        <Camera className="h-4 w-4 text-primary" />
         {label}
       </label>
 
@@ -59,14 +59,14 @@ export default function PendingFilesPicker({
             inputRef.current?.click();
           }
         }}
-        className="flex items-center justify-between px-3 py-2.5 rounded-xl border border-dashed border-border hover:border-primary/50 hover:bg-primary/5 transition-colors cursor-pointer"
+        className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-dashed border-border hover:border-primary/50 hover:bg-primary/5 transition-colors cursor-pointer"
       >
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs sm:text-sm text-muted-foreground">
           {files.length > 0
             ? `已選取 ${files.length} 張照片，將於儲存後自動上傳`
             : placeholder}
         </span>
-        <span className="px-2.5 py-1 rounded-lg bg-muted text-foreground font-bold text-[11px] shrink-0">
+        <span className="px-3 py-1 rounded-lg bg-muted text-foreground font-bold text-xs shrink-0">
           選擇照片
         </span>
         <input
@@ -93,10 +93,10 @@ export default function PendingFilesPicker({
                   className="w-full h-full object-cover"
                 />
               </div>
-              <div className="px-1.5 py-1 text-[10px] truncate bg-card text-foreground font-medium">
+              <div className="px-2 py-1.5 text-xs truncate bg-card text-foreground font-medium">
                 {file.name}
                 {file.size > 0 && (
-                  <span className="block text-[9px] text-muted-foreground">
+                  <span className="block text-[11px] text-muted-foreground">
                     {formatFileSize(file.size)}
                   </span>
                 )}

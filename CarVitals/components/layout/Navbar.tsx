@@ -76,10 +76,10 @@ export default function Navbar({ currentLocale }: { currentLocale: string }) {
                 <Activity className="h-5 w-5" />
               </div>
               <div className="flex flex-col">
-                <span className="text-lg font-black tracking-wider bg-gradient-to-r from-primary to-blue-400 bg-clip-text text-transparent">
+                <span className="text-lg sm:text-xl font-black tracking-wider bg-gradient-to-r from-primary to-blue-400 bg-clip-text text-transparent">
                   CarVitals
                 </span>
-                <span className="text-[10px] text-muted-foreground -mt-1 font-medium">Vehicle Manager</span>
+                <span className="text-xs text-muted-foreground -mt-1 font-medium">Vehicle Manager</span>
               </div>
             </Link>
 
@@ -91,7 +91,7 @@ export default function Navbar({ currentLocale }: { currentLocale: string }) {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                    className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm sm:text-[15px] font-medium transition-colors ${
                       isActive
                         ? 'bg-primary/10 text-primary font-semibold'
                         : 'text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -113,11 +113,11 @@ export default function Navbar({ currentLocale }: { currentLocale: string }) {
               user ? (
                 <div className="flex items-center gap-2 pl-2 border-l border-border">
                   <div className="hidden sm:flex flex-col text-right">
-                    <span className="text-xs font-bold text-foreground leading-tight flex items-center justify-end gap-1">
-                      <UserCheck className="h-3 w-3 text-emerald-500" />
+                    <span className="text-sm font-bold text-foreground leading-tight flex items-center justify-end gap-1">
+                      <UserCheck className="h-3.5 w-3.5 text-emerald-500" />
                       {user.username}
                     </span>
-                    <span className="text-[10px] text-muted-foreground capitalize">
+                    <span className="text-xs text-muted-foreground capitalize">
                       {user.role === 'admin' ? '系統管理員' : '車主會員'}
                     </span>
                   </div>

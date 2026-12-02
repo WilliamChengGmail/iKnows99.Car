@@ -335,32 +335,32 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                   <div className="p-3 rounded-2xl bg-emerald-500/10 text-emerald-500 shrink-0 mt-0.5">
                     <Wrench className="h-5 w-5" />
                   </div>
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-base font-black text-foreground group-hover:text-primary transition-colors">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-base sm:text-lg font-black text-foreground group-hover:text-primary transition-colors">
                         {r.title}
                       </span>
-                      <span className="font-mono text-xs px-2.5 py-0.5 rounded-lg bg-muted text-foreground font-bold inline-flex items-center gap-1">
+                      <span className="font-mono text-xs sm:text-sm px-2.5 py-0.5 rounded-lg bg-muted text-foreground font-bold inline-flex items-center gap-1">
                         <span>{r.plate_number}</span>
                         {r.nickname && <span className="text-muted-foreground font-medium">({r.nickname})</span>}
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                      <span className="flex items-center gap-1">
-                        <Calendar className="h-3.5 w-3.5" /> {r.record_date}
+                    <div className="flex flex-wrap items-center gap-3.5 text-xs sm:text-sm text-muted-foreground">
+                      <span className="flex items-center gap-1.5">
+                        <Calendar className="h-4 w-4" /> {r.record_date}
                       </span>
                       {r.mileage > 0 && (
-                        <span className="flex items-center gap-1 font-mono">
-                          <Gauge className="h-3.5 w-3.5" /> {convertDistance(Number(r.mileage), distUnit).toLocaleString()} {distLabel}
+                        <span className="flex items-center gap-1.5 font-mono">
+                          <Gauge className="h-4 w-4" /> {convertDistance(Number(r.mileage), distUnit).toLocaleString()} {distLabel}
                         </span>
                       )}
-                      <span className="flex items-center gap-1">
-                        <Package className="h-3.5 w-3.5" /> {r.item_count || 0} 項零件細項
+                      <span className="flex items-center gap-1.5">
+                        <Package className="h-4 w-4" /> {r.item_count || 0} 項零件細項
                       </span>
                       {Number(r.attachment_count || 0) > 0 && (
-                        <span className="flex items-center gap-1 text-primary font-semibold">
-                          <Paperclip className="h-3.5 w-3.5" /> {r.attachment_count} 張單據
+                        <span className="flex items-center gap-1.5 text-primary font-semibold">
+                          <Paperclip className="h-4 w-4" /> {r.attachment_count} 張單據
                         </span>
                       )}
                     </div>
@@ -369,8 +369,8 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
 
                 <div className="flex items-center justify-between sm:justify-end gap-3">
                   <div className="text-right mr-2">
-                    <p className="text-[11px] text-muted-foreground">工單總金額</p>
-                    <p className="text-lg font-black font-mono text-emerald-500">
+                    <p className="text-xs sm:text-sm text-muted-foreground">工單總金額</p>
+                    <p className="text-lg sm:text-xl font-black font-mono text-emerald-500">
                       {formatCurrency(Number(r.total_amount || 0), currency)}
                     </p>
                   </div>
@@ -407,26 +407,26 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
       {/* 工單詳細與零件細項 Modal */}
       {activeRecord && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl border border-border bg-card p-6 sm:p-7 shadow-2xl space-y-6 animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-start justify-between border-b border-border pb-4">
+          <div className="w-full max-w-5xl max-h-[92vh] overflow-y-auto rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-2xl space-y-6 animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-start justify-between border-b border-border pb-4 gap-4">
               <div>
-                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <span className="font-bold text-foreground font-mono">{activeRecord.plate_number}</span>
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <span className="font-bold text-foreground font-mono px-2 py-0.5 rounded bg-muted">{activeRecord.plate_number}</span>
                   {activeRecord.nickname && <span>({activeRecord.nickname})</span>}
                 </div>
-                <h3 className="text-xl font-black text-foreground mt-0.5">{activeRecord.title}</h3>
-                <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1">
-                  <span>日期: {activeRecord.record_date}</span>
-                  <span>里程: {convertDistance(Number(activeRecord.mileage || 0), distUnit).toLocaleString()} {distLabel}</span>
-                  <span>付款方式: {activeRecord.payment_method || '現金'}</span>
+                <h3 className="text-2xl font-black text-foreground mt-1">{activeRecord.title}</h3>
+                <div className="flex flex-wrap items-center gap-4 text-sm sm:text-base text-muted-foreground mt-1.5">
+                  <span>日期: <strong className="text-foreground font-semibold">{activeRecord.record_date}</strong></span>
+                  <span>里程: <strong className="text-foreground font-mono font-semibold">{convertDistance(Number(activeRecord.mileage || 0), distUnit).toLocaleString()} {distLabel}</strong></span>
+                  <span>付款方式: <strong className="text-foreground font-semibold">{activeRecord.payment_method || '現金'}</strong></span>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   title="編輯工單"
                   onClick={() => openEditModal(activeRecord)}
-                  className="p-2 rounded-lg border border-border text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
+                  className="p-2.5 rounded-xl border border-border text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
                 >
                   <Pencil className="h-4 w-4" />
                 </button>
@@ -434,13 +434,13 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                   type="button"
                   title="刪除工單"
                   onClick={() => setDeletingRecord(activeRecord)}
-                  className="p-2 rounded-lg border border-border text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                  className="p-2.5 rounded-xl border border-border text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
                 <button
                   onClick={() => setActiveRecord(null)}
-                  className="p-1.5 rounded-lg text-muted-foreground hover:bg-muted transition-colors cursor-pointer"
+                  className="p-2 rounded-xl text-muted-foreground hover:bg-muted transition-colors cursor-pointer"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -448,40 +448,40 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
             </div>
 
             {/* 零件工單細項表格 (8 欄詳細資訊) */}
-            <div className="space-y-3">
-              <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <Package className="h-4 w-4 text-primary" />
+            <div className="space-y-3.5">
+              <h4 className="text-base sm:text-lg font-extrabold text-foreground flex items-center gap-2">
+                <Package className="h-5 w-5 text-primary" />
                 零件與保養細項清單 ({activeItems.length} 項)
               </h4>
 
               {activeItems.length === 0 ? (
-                <p className="text-xs text-muted-foreground py-4 text-center">此工單無獨立細項零件記錄</p>
+                <p className="text-sm text-muted-foreground py-6 text-center">此工單無獨立細項零件記錄</p>
               ) : (
                 <div className="overflow-x-auto rounded-2xl border border-border">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-muted/60 border-b border-border uppercase font-bold text-muted-foreground">
+                  <table className="w-full text-left text-sm sm:text-base">
+                    <thead className="bg-muted/60 border-b border-border text-xs sm:text-sm font-bold text-muted-foreground">
                       <tr>
-                        <th className="px-3.5 py-3">品項名稱</th>
-                        <th className="px-3 py-3">規格說明</th>
-                        <th className="px-3 py-3">壽命 (天/月/年)</th>
-                        <th className="px-3 py-3">壽命里程</th>
-                        <th className="px-3 py-3 text-right">單價</th>
-                        <th className="px-3 py-3 text-center">數量</th>
-                        <th className="px-3 py-3 text-right">小計</th>
-                        <th className="px-3 py-3">備註</th>
+                        <th className="px-4 py-3.5 whitespace-nowrap">品項名稱</th>
+                        <th className="px-4 py-3.5 whitespace-nowrap">規格說明</th>
+                        <th className="px-4 py-3.5 whitespace-nowrap">壽命 (天/月/年)</th>
+                        <th className="px-4 py-3.5 whitespace-nowrap">壽命里程</th>
+                        <th className="px-4 py-3.5 text-right whitespace-nowrap">單價</th>
+                        <th className="px-4 py-3.5 text-center whitespace-nowrap">數量</th>
+                        <th className="px-4 py-3.5 text-right whitespace-nowrap">小計</th>
+                        <th className="px-4 py-3.5 whitespace-nowrap">備註</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border font-medium">
                       {activeItems.map((item) => (
                         <tr key={item.item_id} className="hover:bg-muted/20">
-                          <td className="px-3.5 py-3 font-bold text-foreground">{item.item_name}</td>
-                          <td className="px-3 py-3 text-muted-foreground">{item.spec_detail || '-'}</td>
-                          <td className="px-3 py-3 text-muted-foreground">{item.lifespan_date || '-'}</td>
-                          <td className="px-3 py-3 font-mono">{item.lifespan_mileage ? `${convertDistance(Number(item.lifespan_mileage), distUnit).toLocaleString()} ${distLabel}` : '-'}</td>
-                          <td className="px-3 py-3 text-right font-mono">{formatCurrency(Number(item.unit_price || 0), currency)}</td>
-                          <td className="px-3 py-3 text-center font-mono">{item.quantity || 1}</td>
-                          <td className="px-3 py-3 text-right font-mono font-bold text-emerald-500">{formatCurrency(Number(item.subtotal || 0), currency)}</td>
-                          <td className="px-3 py-3 text-muted-foreground">{item.remarks || '-'}</td>
+                          <td className="px-4 py-3.5 font-bold text-foreground">{item.item_name}</td>
+                          <td className="px-4 py-3.5 text-muted-foreground">{item.spec_detail || '-'}</td>
+                          <td className="px-4 py-3.5 text-muted-foreground whitespace-nowrap">{item.lifespan_date || '-'}</td>
+                          <td className="px-4 py-3.5 font-mono whitespace-nowrap">{item.lifespan_mileage ? `${convertDistance(Number(item.lifespan_mileage), distUnit).toLocaleString()} ${distLabel}` : '-'}</td>
+                          <td className="px-4 py-3.5 text-right font-mono whitespace-nowrap">{formatCurrency(Number(item.unit_price || 0), currency)}</td>
+                          <td className="px-4 py-3.5 text-center font-mono whitespace-nowrap">{item.quantity || 1}</td>
+                          <td className="px-4 py-3.5 text-right font-mono font-bold text-emerald-500 whitespace-nowrap">{formatCurrency(Number(item.subtotal || 0), currency)}</td>
+                          <td className="px-4 py-3.5 text-muted-foreground">{item.remarks || '-'}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -491,7 +491,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
             </div>
 
             {activeRecord.notes && (
-              <div className="p-3.5 rounded-xl bg-muted/50 border border-border text-xs text-muted-foreground">
+              <div className="p-4 rounded-xl bg-muted/50 border border-border text-sm sm:text-base text-muted-foreground">
                 <span className="font-bold text-foreground">工單備註：</span> {activeRecord.notes}
               </div>
             )}
@@ -504,9 +504,9 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
               />
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-border">
-              <span className="text-sm font-bold text-foreground">工單合計金額</span>
-              <span className="text-xl font-black font-mono text-emerald-500">{formatCurrency(Number(activeRecord.total_amount || 0), currency)}</span>
+            <div className="flex items-center justify-between pt-3 border-t border-border">
+              <span className="text-base font-bold text-foreground">工單合計金額</span>
+              <span className="text-2xl font-black font-mono text-emerald-500">{formatCurrency(Number(activeRecord.total_amount || 0), currency)}</span>
             </div>
           </div>
         </div>

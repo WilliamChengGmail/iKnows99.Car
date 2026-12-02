@@ -97,7 +97,7 @@ export default function DashboardHealthPanel({
             >
               <Car className="h-4 w-4" />
               <span>{v.nickname || v.plate_number}</span>
-              <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
+              <span className={`text-xs font-mono px-2 py-0.5 rounded ${
                 isSelected ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-muted-foreground'
               }`}>
                 {v.plate_number}
@@ -112,7 +112,7 @@ export default function DashboardHealthPanel({
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           {/* 健康總分 */}
           <div className="p-6 rounded-3xl border border-border bg-card shadow-sm flex flex-col justify-between">
-            <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">零件綜合健康度</span>
+            <span className="text-xs sm:text-sm font-bold text-muted-foreground uppercase tracking-wider">零件綜合健康度</span>
             <div className="flex items-baseline gap-2 my-2">
               <span className={`text-4xl font-black ${
                 summary.overallScore >= 80 ? 'text-emerald-500' : summary.overallScore >= 60 ? 'text-amber-500' : 'text-destructive'
@@ -121,54 +121,54 @@ export default function DashboardHealthPanel({
               </span>
               <span className="text-sm font-bold text-muted-foreground">/ 100 分</span>
             </div>
-            <div className="flex items-center gap-1.5 text-xs font-semibold">
+            <div className="flex items-center gap-1.5 text-sm font-semibold">
               {summary.overallScore >= 80 ? (
-                <span className="text-emerald-500 flex items-center gap-1"><CheckCircle className="h-3.5 w-3.5" /> 運轉狀態良好</span>
+                <span className="text-emerald-500 flex items-center gap-1.5"><CheckCircle className="h-4 w-4" /> 運轉狀態良好</span>
               ) : summary.overallScore >= 60 ? (
-                <span className="text-amber-500 flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" /> 需留意預警保養</span>
+                <span className="text-amber-500 flex items-center gap-1.5"><AlertTriangle className="h-4 w-4" /> 需留意預警保養</span>
               ) : (
-                <span className="text-destructive flex items-center gap-1"><ShieldAlert className="h-3.5 w-3.5" /> 存在已逾期項目</span>
+                <span className="text-destructive flex items-center gap-1.5"><ShieldAlert className="h-4 w-4" /> 存在已逾期項目</span>
               )}
             </div>
           </div>
 
           {/* 目前累積行駛里程 */}
           <div className="p-6 rounded-3xl border border-border bg-card shadow-sm flex flex-col justify-between">
-            <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">目前累計里程</span>
+            <span className="text-xs sm:text-sm font-bold text-muted-foreground uppercase tracking-wider">目前累計里程</span>
             <div className="my-2">
               <span className="text-2xl sm:text-3xl font-black font-mono text-foreground">
                 {convertDistance(Number(selectedVehicle.current_mileage || 0), distUnit).toLocaleString()}
               </span>
-              <span className="text-xs text-muted-foreground ml-1.5">{distLabel}</span>
+              <span className="text-sm text-muted-foreground ml-1.5">{distLabel}</span>
             </div>
-            <p className="text-[11px] text-muted-foreground">作為零件消耗計算基準</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">作為零件消耗計算基準</p>
           </div>
 
           {/* 警示零件統計 */}
           <div className="p-6 rounded-3xl border border-border bg-card shadow-sm flex flex-col justify-between">
-            <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">即將到期 / 已逾期</span>
+            <span className="text-xs sm:text-sm font-bold text-muted-foreground uppercase tracking-wider">即將到期 / 已逾期</span>
             <div className="flex items-center gap-3 my-2">
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1.5">
                 <span className="text-3xl font-black text-destructive">{summary.dangerCount}</span>
-                <span className="text-xs text-muted-foreground">逾期</span>
+                <span className="text-sm text-muted-foreground">逾期</span>
               </div>
               <div className="h-6 w-px bg-border" />
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1.5">
                 <span className="text-3xl font-black text-amber-500">{summary.warningCount}</span>
-                <span className="text-xs text-muted-foreground">預警</span>
+                <span className="text-sm text-muted-foreground">預警</span>
               </div>
             </div>
-            <p className="text-[11px] text-muted-foreground">建議安排進廠更換檢查</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">建議安排進廠更換檢查</p>
           </div>
 
           {/* 正常零件統計 */}
           <div className="p-6 rounded-3xl border border-border bg-card shadow-sm flex flex-col justify-between">
-            <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">狀況良好耗材</span>
+            <span className="text-xs sm:text-sm font-bold text-muted-foreground uppercase tracking-wider">狀況良好耗材</span>
             <div className="my-2">
               <span className="text-3xl font-black text-emerald-500">{summary.goodCount}</span>
-              <span className="text-xs text-muted-foreground ml-1.5">項耗材</span>
+              <span className="text-sm text-muted-foreground ml-1.5">項耗材</span>
             </div>
-            <p className="text-[11px] text-muted-foreground">正常壽命額度內行駛</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">正常壽命額度內行駛</p>
           </div>
         </div>
       )}
@@ -180,17 +180,17 @@ export default function DashboardHealthPanel({
       <div className="rounded-3xl border border-border bg-card shadow-sm overflow-hidden">
         <div className="p-5 sm:p-6 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h3 className="text-lg font-black text-foreground flex items-center gap-2">
+            <h3 className="text-lg sm:text-xl font-black text-foreground flex items-center gap-2">
               <Wrench className="h-5 w-5 text-primary" />
               愛車關鍵零件壽命即時監控
             </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
+            <p className="text-sm text-muted-foreground mt-1">
               依據您歷次維修工單之更換時間、更換里程與目前行駛里程雙維度即時計算
             </p>
           </div>
 
           {/* 快速篩選按鈕 */}
-          <div className="flex rounded-xl bg-muted p-1 text-xs font-bold">
+          <div className="flex rounded-xl bg-muted p-1 text-xs sm:text-sm font-bold">
             <button
               onClick={() => setFilter('all')}
               className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
@@ -240,16 +240,16 @@ export default function DashboardHealthPanel({
                         <Wrench className="h-4 w-4" />
                       </div>
                       <div>
-                        <span className="text-base font-extrabold text-foreground">{c.itemName}</span>
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
+                        <span className="text-base sm:text-lg font-extrabold text-foreground">{c.itemName}</span>
+                        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground mt-0.5">
                           {c.lastReplacedDate && (
                             <span className="flex items-center gap-1">
-                              <Clock className="h-3 w-3" /> 上次更換: {c.lastReplacedDate.split(' ')[0]}
+                              <Clock className="h-3.5 w-3.5" /> 上次更換: {c.lastReplacedDate.split(' ')[0]}
                             </span>
                           )}
                           {c.lastReplacedMileage > 0 && (
                             <span className="flex items-center gap-1 font-mono">
-                              <Gauge className="h-3 w-3" /> @ {convertDistance(c.lastReplacedMileage, distUnit).toLocaleString()} {distLabel}
+                              <Gauge className="h-3.5 w-3.5" /> @ {convertDistance(c.lastReplacedMileage, distUnit).toLocaleString()} {distLabel}
                             </span>
                           )}
                         </div>
@@ -258,7 +258,7 @@ export default function DashboardHealthPanel({
 
                     <div className="flex items-center gap-3 self-end sm:self-auto">
                       <div className="text-right">
-                        <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                        <span className={`px-3 py-1 rounded-full text-xs sm:text-sm font-bold ${
                           isDanger
                             ? 'bg-destructive/10 text-destructive border border-destructive/20'
                             : isWarning
@@ -272,8 +272,8 @@ export default function DashboardHealthPanel({
                   </div>
 
                   {/* 壽命消耗進度條 */}
-                  <div className="space-y-1.5">
-                    <div className="flex justify-between text-xs font-medium text-muted-foreground">
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-sm font-medium text-muted-foreground">
                       <span>已消耗: <strong className="text-foreground">{c.percentageUsed}%</strong></span>
                       <span className="font-mono">
                         {c.remainingKm !== null && (
@@ -291,7 +291,7 @@ export default function DashboardHealthPanel({
                       </span>
                     </div>
 
-                    <div className="w-full h-3 rounded-full bg-muted overflow-hidden">
+                    <div className="w-full h-3.5 rounded-full bg-muted overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-500 ${
                           isDanger ? 'bg-destructive' : isWarning ? 'bg-amber-500' : 'bg-emerald-500'
@@ -303,10 +303,10 @@ export default function DashboardHealthPanel({
 
                   {/* 建議處置提示 */}
                   {(isDanger || isWarning) && (
-                    <p className={`text-xs font-semibold flex items-center gap-1.5 ${
+                    <p className={`text-sm font-semibold flex items-center gap-1.5 ${
                       isDanger ? 'text-destructive' : 'text-amber-500'
                     }`}>
-                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                      <AlertTriangle className="h-4 w-4 shrink-0" />
                       {c.suggestedAction}
                     </p>
                   )}
