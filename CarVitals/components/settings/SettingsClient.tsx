@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import { usePreferences } from '@/components/PreferencesProvider';
 import { UserPreferences } from '@/lib/preferences';
+import { getEffectiveTierInfo } from '@/lib/membership';
 import {
   Settings,
   Palette,
@@ -20,6 +21,9 @@ import {
   Sun,
   Laptop,
   Sparkles,
+  Crown,
+  Lock,
+  ImageIcon,
 } from 'lucide-react';
 
 interface Preferences {
@@ -55,7 +59,8 @@ const ACCENT_COLORS = [
 export default function SettingsClient({ currentLocale }: { currentLocale: string }) {
   const router = useRouter();
   const { setTheme } = useTheme();
-  const { applyPreferences } = usePreferences();
+  const { applyPreferences, account } = usePreferences();
+  const tierInfo = getEffectiveTierInfo(account?.role, account?.membershipTier);
 
   const [prefs, setPrefs] = useState<Preferences>({
     theme: 'dark',
@@ -211,6 +216,46 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
       )}
 
       <div className="space-y-6">
+        {/* 0. 帳號群組等級與功能權限狀態 */}
+        {account && (
+          <section className="p-6 rounded-2xl bg-card border border-border shadow-sm space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-500">
+                  <Crown className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base sm:text-lg font-bold text-foreground">目前帳號群組等級</h2>
+                    <span className={`px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold border ${tierInfo.badgeClass}`}>
+                      {tierInfo.badgeText}
+                    </span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">{tierInfo.description}</p>
+                </div>
+              </div>
+
+              <div
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold border shrink-0 w-fit ${
+                  tierInfo.canUploadAttachments
+                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                    : 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-300'
+                }`}
+              >
+                {tierInfo.canUploadAttachments ? (
+                  <>
+                    <ImageIcon className="h-4 w-4" /> 已開通單據圖片上傳
+                  </>
+                ) : (
+                  <>
+                    <Lock className="h-4 w-4" /> 未開通圖片上傳（請洽管理員升級）
+                  </>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* 1. 外觀與視覺色系 */}
         <section className="p-6 rounded-2xl bg-card border border-border shadow-sm space-y-5">
           <div className="flex items-center gap-2.5 border-b border-border pb-3">

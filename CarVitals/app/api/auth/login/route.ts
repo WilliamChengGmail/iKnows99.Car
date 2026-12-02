@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { getDb } from '@/lib/db';
 import { signToken, COOKIE_NAME } from '@/lib/auth';
 import { mergePreferences } from '@/lib/preferences';
+import { normalizeMembershipTier } from '@/lib/membership';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +17,7 @@ export async function POST(request: Request) {
 
     const db = getDb();
     const userRes = await db.execute({
-      sql: 'SELECT id, username, password_hash, role, theme_pref, locale_pref, preferences_json, is_active, must_change_password FROM users WHERE username = ? LIMIT 1',
+      sql: 'SELECT id, username, password_hash, role, membership_tier, theme_pref, locale_pref, preferences_json, is_active, must_change_password FROM users WHERE username = ? LIMIT 1',
       args: [username.trim()]
     });
 
@@ -47,11 +48,17 @@ export async function POST(request: Request) {
       user.locale_pref ? String(user.locale_pref) : null
     );
 
+    const effectiveTier =
+      user.role === 'admin'
+        ? 'premium'
+        : normalizeMembershipTier(user.membership_tier ? String(user.membership_tier) : null);
+
     // 簽發 JWT Token
     const sessionData = {
       userId: Number(user.id),
       username: String(user.username),
       role: user.role as any,
+      membershipTier: effectiveTier,
       themePref: userPrefs.theme,
       localePref: userPrefs.locale,
       mustChangePassword: Number(user.must_change_password) === 1,

@@ -33,11 +33,11 @@ export async function POST(request: Request) {
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(password, salt);
 
-    // 寫入使用者，預設角色為車主 (owner)
+    // 寫入使用者，預設角色為車主 (owner)，群組等級為一般會員 (standard)
     const insertRes = await db.execute({
       sql: `
-        INSERT INTO users (username, email, password_hash, role, theme_pref, locale_pref, is_active)
-        VALUES (?, ?, ?, 'owner', 'dark', 'zh-TW', 1)
+        INSERT INTO users (username, email, password_hash, role, membership_tier, theme_pref, locale_pref, is_active)
+        VALUES (?, ?, ?, 'owner', 'standard', 'dark', 'zh-TW', 1)
       `,
       args: [username.trim(), email ? email.trim() : null, passwordHash]
     });
@@ -49,6 +49,7 @@ export async function POST(request: Request) {
       userId: newUserId,
       username: username.trim(),
       role: 'owner' as const,
+      membershipTier: 'standard' as const,
       themePref: 'dark',
       localePref: 'zh-TW',
     };

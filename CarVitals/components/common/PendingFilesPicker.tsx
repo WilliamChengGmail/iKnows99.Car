@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Camera, X } from 'lucide-react';
 import { formatFileSize } from '@/lib/image-compress';
+import { usePreferences } from '@/components/PreferencesProvider';
+import UploadPermissionNotice from './UploadPermissionNotice';
 
 interface PendingFilesPickerProps {
   files: File[];
@@ -21,6 +23,7 @@ export default function PendingFilesPicker({
   label = '附加單據照片（選填，將自動壓縮上傳）',
   placeholder = '點擊選取單據或施工照片（可多選）',
 }: PendingFilesPickerProps) {
+  const { canUpload, loaded } = usePreferences();
   const inputRef = useRef<HTMLInputElement>(null);
 
   const previews = useMemo(
@@ -34,7 +37,23 @@ export default function PendingFilesPicker({
     };
   }, [previews]);
 
+  if (loaded && !canUpload) {
+    return (
+      <div className="space-y-2">
+        <label className="text-xs sm:text-sm font-bold text-muted-foreground flex items-center gap-1.5">
+          <Camera className="h-4 w-4 text-muted-foreground" />
+          {label}
+        </label>
+        <UploadPermissionNotice compact />
+      </div>
+    );
+  }
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!canUpload) {
+      e.target.value = '';
+      return;
+    }
     const selected = e.target.files ? Array.from(e.target.files) : [];
     e.target.value = '';
     if (selected.length > 0) {

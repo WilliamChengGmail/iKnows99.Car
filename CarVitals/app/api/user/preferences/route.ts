@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { DEFAULT_PREFERENCES, mergePreferences } from '@/lib/preferences';
+import { canUploadAttachments, normalizeMembershipTier } from '@/lib/membership';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +15,7 @@ export async function GET() {
 
     const db = getDb();
     const result = await db.execute({
-      sql: 'SELECT theme_pref, locale_pref, preferences_json FROM users WHERE id = ? LIMIT 1',
+      sql: 'SELECT role, membership_tier, theme_pref, locale_pref, preferences_json FROM users WHERE id = ? LIMIT 1',
       args: [user.userId],
     });
 
@@ -28,8 +29,22 @@ export async function GET() {
       row.theme_pref ? String(row.theme_pref) : null,
       row.locale_pref ? String(row.locale_pref) : null
     );
+    const roleStr = row.role ? String(row.role) : user.role;
+    const tier =
+      roleStr === 'admin'
+        ? 'premium'
+        : normalizeMembershipTier(row.membership_tier ? String(row.membership_tier) : null);
 
-    return NextResponse.json({ preferences: merged });
+    return NextResponse.json({
+      preferences: merged,
+      account: {
+        userId: user.userId,
+        username: user.username,
+        role: roleStr,
+        membershipTier: tier,
+        canUploadAttachments: canUploadAttachments(roleStr, tier),
+      },
+    });
   } catch (error: any) {
     console.error('取得使用者偏好失敗:', error);
     return NextResponse.json({ error: error.message || '取得偏好失敗' }, { status: 500 });

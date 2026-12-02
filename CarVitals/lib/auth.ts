@@ -2,6 +2,7 @@
 // 使用者身份驗證與 JWT Session 工具模組
 import { SignJWT, jwtVerify } from 'jose';
 import { cookies, headers } from 'next/headers';
+import type { MembershipTier } from './membership';
 
 const SECRET_KEY = process.env.JWT_SECRET || 'carvitals-default-jwt-secret-key-change-in-prod';
 const key = new TextEncoder().encode(SECRET_KEY);
@@ -12,6 +13,7 @@ export interface UserSession {
   userId: number;
   username: string;
   role: 'admin' | 'owner' | 'viewer';
+  membershipTier?: MembershipTier;
   themePref?: string;
   localePref?: string;
   mustChangePassword?: boolean;

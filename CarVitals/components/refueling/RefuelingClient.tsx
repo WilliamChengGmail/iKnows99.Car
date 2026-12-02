@@ -62,7 +62,7 @@ export default function RefuelingClient({ locale }: { locale: string }) {
   const searchParams = useSearchParams();
   const urlVehicleId = searchParams.get('vehicleId') || '';
 
-  const { preferences } = usePreferences();
+  const { preferences, canUpload } = usePreferences();
   const distUnit = preferences.distanceUnit;
   const distLabel = getDistanceUnitLabel(distUnit);
   const volUnit = preferences.volumeUnit;
@@ -256,7 +256,7 @@ export default function RefuelingClient({ locale }: { locale: string }) {
       }
 
       const targetRecordId = isEdit ? editingRecord!.record_id : data.record_id;
-      if (targetRecordId && pendingFiles.length > 0) {
+      if (targetRecordId && canUpload && pendingFiles.length > 0) {
         try {
           await uploadRecordAttachments('refueling', targetRecordId, pendingFiles);
         } catch (uploadErr: any) {

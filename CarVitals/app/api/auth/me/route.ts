@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { canUploadAttachments, normalizeMembershipTier } from '@/lib/membership';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,7 +13,7 @@ export async function GET() {
 
   const db = getDb();
   const res = await db.execute({
-    sql: 'SELECT id, username, email, role, theme_pref, locale_pref, must_change_password, created_at FROM users WHERE id = ? LIMIT 1',
+    sql: 'SELECT id, username, email, role, membership_tier, theme_pref, locale_pref, must_change_password, created_at FROM users WHERE id = ? LIMIT 1',
     args: [user.userId]
   });
 
@@ -21,10 +22,16 @@ export async function GET() {
   }
 
   const userData = res.rows[0];
+  const roleStr = userData.role ? String(userData.role) : 'owner';
+  const tier = normalizeMembershipTier(
+    userData.membership_tier ? String(userData.membership_tier) : null
+  );
 
   return NextResponse.json({
     user: {
       ...userData,
+      membership_tier: roleStr === 'admin' ? 'premium' : tier,
+      canUploadAttachments: canUploadAttachments(roleStr, tier),
       mustChangePassword: Number(userData.must_change_password) === 1,
     }
   });

@@ -11,9 +11,13 @@ import {
   ImageIcon,
   AlertCircle,
   Loader2,
+  Lock,
 } from 'lucide-react';
 import { compressImageFile, formatFileSize } from '@/lib/image-compress';
 import type { AttachmentType } from '@/lib/attachment-helpers';
+import { UPLOAD_RESTRICTION_MESSAGE } from '@/lib/membership';
+import { usePreferences } from '@/components/PreferencesProvider';
+import UploadPermissionNotice from './UploadPermissionNotice';
 
 export interface AttachmentItem {
   attachment_id: number;
@@ -34,6 +38,7 @@ export default function AttachmentManager({
   recordId: string;
   onChanged?: () => void;
 }) {
+  const { canUpload, loaded } = usePreferences();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -69,6 +74,11 @@ export default function AttachmentManager({
 
   const handleFilesSelected = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
+    if (!canUpload) {
+      setError(UPLOAD_RESTRICTION_MESSAGE);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
     setError('');
     setUploading(true);
 
@@ -138,34 +148,45 @@ export default function AttachmentManager({
         </h4>
 
         <div className="flex items-center gap-2">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            multiple
-            onChange={(e) => handleFilesSelected(e.target.files)}
-            className="hidden"
-          />
-          <button
-            type="button"
-            disabled={uploading}
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary text-xs sm:text-sm font-bold border border-primary/20 transition-colors cursor-pointer disabled:opacity-50"
-          >
-            {uploading ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                壓縮並上傳中...
-              </>
-            ) : (
-              <>
-                <Camera className="h-3.5 w-3.5" />
-                拍照 / 上傳單據照片
-              </>
-            )}
-          </button>
+          {canUpload ? (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={(e) => handleFilesSelected(e.target.files)}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={uploading}
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary text-xs sm:text-sm font-bold border border-primary/20 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {uploading ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    壓縮並上傳中...
+                  </>
+                ) : (
+                  <>
+                    <Camera className="h-3.5 w-3.5" />
+                    拍照 / 上傳單據照片
+                  </>
+                )}
+              </button>
+            </>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-300 text-xs font-bold border border-amber-500/30">
+              <Lock className="h-3.5 w-3.5" />
+              上傳功能已鎖定（需高級會員）
+            </span>
+          )}
         </div>
       </div>
+
+      {loaded && !canUpload && <UploadPermissionNotice compact />}
 
       {error && (
         <div className="p-3 rounded-xl border border-destructive/40 bg-destructive/10 text-destructive text-xs flex items-center gap-2">
@@ -178,18 +199,24 @@ export default function AttachmentManager({
       {loading ? (
         <div className="py-6 text-center text-xs text-muted-foreground">正在載入單據附件...</div>
       ) : attachments.length === 0 ? (
-        <button
-          type="button"
-          disabled={uploading}
-          onClick={() => fileInputRef.current?.click()}
-          className="w-full py-6 px-4 rounded-2xl border-2 border-dashed border-border hover:border-primary/50 hover:bg-muted/30 transition-all flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer"
-        >
-          <Upload className="h-6 w-6 text-muted-foreground/60" />
-          <span className="text-sm font-semibold text-foreground">點擊選擇工單、發票或收據照片</span>
-          <span className="text-xs text-muted-foreground">
-            支援 JPG / PNG / WebP（自動最佳化壓縮，支援多張選取）
-          </span>
-        </button>
+        canUpload ? (
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={() => fileInputRef.current?.click()}
+            className="w-full py-6 px-4 rounded-2xl border-2 border-dashed border-border hover:border-primary/50 hover:bg-muted/30 transition-all flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer"
+          >
+            <Upload className="h-6 w-6 text-muted-foreground/60" />
+            <span className="text-sm font-semibold text-foreground">點擊選擇工單、發票或收據照片</span>
+            <span className="text-xs text-muted-foreground">
+              支援 JPG / PNG / WebP（自動最佳化壓縮，支援多張選取）
+            </span>
+          </button>
+        ) : (
+          <div className="w-full py-5 px-4 rounded-2xl border border-dashed border-border bg-muted/20 text-center text-xs sm:text-sm text-muted-foreground">
+            此紀錄目前尚無單據附件圖片。
+          </div>
+        )
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
           {attachments.map((item) => (

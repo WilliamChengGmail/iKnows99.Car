@@ -15,7 +15,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
   const searchParams = useSearchParams();
   const urlVehicleId = searchParams.get('vehicleId') || '';
 
-  const { preferences } = usePreferences();
+  const { preferences, canUpload } = usePreferences();
   const distUnit = preferences.distanceUnit;
   const distLabel = getDistanceUnitLabel(distUnit);
   const currency = preferences.currency;
@@ -190,7 +190,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
         });
       }
 
-      if (pendingFiles.length > 0 && targetRecordId) {
+      if (canUpload && pendingFiles.length > 0 && targetRecordId) {
         try {
           await uploadRecordAttachments('maintenance', targetRecordId, pendingFiles);
         } catch (uploadErr: any) {

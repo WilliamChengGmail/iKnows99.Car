@@ -9,12 +9,13 @@ import ThemeToggle from './ThemeToggle';
 import LanguageSwitcher from './LanguageSwitcher';
 import ChangePasswordModal from '../auth/ChangePasswordModal';
 import ForceChangePasswordModal from '../auth/ForceChangePasswordModal';
+import { getEffectiveTierInfo } from '@/lib/membership';
 
 export default function Navbar({ currentLocale }: { currentLocale: string }) {
   const t = useTranslations('nav');
   const pathname = usePathname();
   const router = useRouter();
-  const [user, setUser] = useState<{ username: string; role: string; mustChangePassword?: boolean } | null>(null);
+  const [user, setUser] = useState<{ username: string; role: string; membership_tier?: string; mustChangePassword?: boolean } | null>(null);
   const [loading, setLoading] = useState(true);
   const [showChangePwd, setShowChangePwd] = useState(false);
   const [mustChangePassword, setMustChangePassword] = useState(false);
@@ -117,8 +118,8 @@ export default function Navbar({ currentLocale }: { currentLocale: string }) {
                       <UserCheck className="h-3.5 w-3.5 text-emerald-500" />
                       {user.username}
                     </span>
-                    <span className="text-xs text-muted-foreground capitalize">
-                      {user.role === 'admin' ? '系統管理員' : '車主會員'}
+                    <span className="text-xs text-muted-foreground">
+                      {getEffectiveTierInfo(user.role, user.membership_tier).badgeText}
                     </span>
                   </div>
 

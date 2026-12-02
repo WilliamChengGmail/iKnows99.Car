@@ -5,6 +5,7 @@ import {
   ATTACHMENT_TABLE_MAP,
   isValidAttachmentType,
   verifyRecordAccessForAttachment,
+  verifyUserUploadPermission,
 } from '@/lib/attachment-helpers';
 
 export const dynamic = 'force-dynamic';
@@ -74,6 +75,14 @@ export async function POST(request: Request) {
     }
 
     const db = getDb();
+    const uploadPerm = await verifyUserUploadPermission(db, user.userId);
+    if (!uploadPerm.ok) {
+      return NextResponse.json(
+        { error: uploadPerm.error, code: 'UPGRADE_REQUIRED' },
+        { status: uploadPerm.status }
+      );
+    }
+
     const access = await verifyRecordAccessForAttachment(db, type, recordId, user);
     if (!access.ok) {
       return NextResponse.json({ error: access.error }, { status: access.status });
