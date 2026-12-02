@@ -2,10 +2,11 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
-import { Wrench, Calendar, Gauge, Plus, X, Search, ChevronRight, AlertCircle, Package, Pencil, Trash2, Paperclip, Camera } from 'lucide-react';
+import { Wrench, Calendar, Gauge, Plus, X, Search, ChevronRight, AlertCircle, Package, Pencil, Trash2, Paperclip } from 'lucide-react';
 import { usePreferences } from '@/components/PreferencesProvider';
 import { convertDistance, getDistanceUnitLabel, formatCurrency, getCurrencySymbol } from '@/lib/preferences';
 import AttachmentManager from '@/components/common/AttachmentManager';
+import PendingFilesPicker from '@/components/common/PendingFilesPicker';
 import { uploadRecordAttachments } from '@/lib/image-compress';
 
 export default function MaintenanceClient({ locale }: { locale: string }) {
@@ -176,8 +177,27 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
       if (!res.ok) throw new Error(data.error || (isEdit ? '更新失敗' : '新增失敗'));
 
       const targetRecordId = isEdit ? editingRecord.record_id : data.record_id;
+      if (!isEdit && targetRecordId) {
+        setEditingRecord({
+          record_id: targetRecordId,
+          vehicle_id: newVehicleId,
+          record_date: newDate,
+          mileage: newMileage ? Number(newMileage) : 0,
+          title: newTitle,
+          total_amount: newAmount ? Number(newAmount) : 0,
+          payment_method: newPaymentMethod,
+          notes: newNotes,
+        });
+      }
+
       if (pendingFiles.length > 0 && targetRecordId) {
-        await uploadRecordAttachments('maintenance', targetRecordId, pendingFiles);
+        try {
+          await uploadRecordAttachments('maintenance', targetRecordId, pendingFiles);
+        } catch (uploadErr: any) {
+          fetchRecords(selectedVehicleId);
+          fetchVehicles();
+          throw new Error(`工單已儲存，但照片上傳失敗：${uploadErr.message || '請稍後再試'}`);
+        }
       }
 
       setShowAddModal(false);
@@ -600,53 +620,22 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="font-bold text-muted-foreground flex items-center gap-1.5">
-                  <Camera className="h-3.5 w-3.5 text-primary" />
-                  附加單據 / 施工照片（選填，將自動壓縮上傳）
-                </label>
-                <label className="flex items-center justify-between px-3 py-2.5 rounded-xl border border-dashed border-border hover:border-primary/50 hover:bg-primary/5 transition-colors cursor-pointer">
-                  <span className="text-xs text-muted-foreground">
-                    {pendingFiles.length > 0
-                      ? `已選取 ${pendingFiles.length} 張照片，將於儲存工單時一併上傳`
-                      : '點擊選取圖片檔案（可多選）'}
-                  </span>
-                  <span className="px-2.5 py-1 rounded-lg bg-muted text-foreground font-bold text-[11px]">
-                    選擇照片
-                  </span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    className="hidden"
-                    onChange={(e) => {
-                      if (e.target.files) {
-                        setPendingFiles((prev) => [...prev, ...Array.from(e.target.files || [])]);
-                        e.target.value = '';
-                      }
-                    }}
+              {editingRecord ? (
+                <div className="pt-2 border-t border-border">
+                  <AttachmentManager
+                    type="maintenance"
+                    recordId={editingRecord.record_id}
+                    onChanged={() => fetchRecords(selectedVehicleId)}
                   />
-                </label>
-                {pendingFiles.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {pendingFiles.map((f, idx) => (
-                      <span
-                        key={`${f.name}-${idx}`}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px] font-medium"
-                      >
-                        {f.name}
-                        <button
-                          type="button"
-                          onClick={() => setPendingFiles((prev) => prev.filter((_, i) => i !== idx))}
-                          className="hover:text-destructive cursor-pointer"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
+                </div>
+              ) : (
+                <PendingFilesPicker
+                  files={pendingFiles}
+                  onChange={setPendingFiles}
+                  label="附加單據 / 施工照片（選填，將自動壓縮上傳）"
+                  placeholder="點擊選取圖片檔案（可多選）"
+                />
+              )}
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
                 <button

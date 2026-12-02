@@ -1,8 +1,8 @@
 {
   "file": "attachments_upload_implementation_20261202_132731.md",
-  "last_modified": "2026-12-02T13:27:31+08:00",
-  "version": "1.0",
+  "last_modified": "2026-12-02T13:48:26+08:00",
+  "version": "1.1",
   "author": "Office of William",
-  "description": "CarVitals 工單、加油與其他費用單據附件照片上傳功能實作與端對端驗證報告",
+  "description": "CarVitals 工單、加油與其他費用單據附件照片上傳功能實作與端對端驗證報告（含建單選圖 React 18 FileList 修正）",
   "project_path": "D:\\iKnows99.Car\\DocumentsAndInformations\\attachments_upload_implementation_20261202_132731.md"
 }

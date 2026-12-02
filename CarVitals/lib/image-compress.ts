@@ -13,7 +13,9 @@ export async function compressImageFile(
   maxDimension = 1440,
   quality = 0.78
 ): Promise<CompressedImage> {
-  if (!file.type.startsWith('image/')) {
+  const isImageMime = file.type ? file.type.startsWith('image/') : false;
+  const isImageExt = /\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(file.name || '');
+  if (!isImageMime && !isImageExt) {
     throw new Error(`檔案「${file.name}」不是支援的圖片格式`);
   }
 
@@ -49,7 +51,12 @@ export async function compressImageFile(
         ctx.fillRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
 
-        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        let dataUrl = canvas.toDataURL('image/jpeg', quality);
+        // 若壓縮後仍接近伺服器上限，逐步調降 JPEG 品質確保可順利儲存
+        for (const fallbackQuality of [0.6, 0.45, 0.3]) {
+          if (dataUrl.length <= 2_600_000) break;
+          dataUrl = canvas.toDataURL('image/jpeg', fallbackQuality);
+        }
         const estimatedBytes = Math.round((dataUrl.length * 3) / 4);
 
         const baseName = file.name.replace(/\.[^.]+$/, '');

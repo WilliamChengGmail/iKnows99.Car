@@ -1,7 +1,8 @@
 # CarVitals 工單單據附件照片上傳功能實作與驗證報告
 
 - **作者 / 製作單位**：Office of William
-- **完成日期**：2026-12-02T13:27:31+08:00
+- **完成日期**：2026-12-02T13:48:26+08:00
+- **文件版本**：1.1
 - **專案目錄**：`D:\iKnows99.Car\CarVitals`
 - **服務執行位址**：`http://localhost:3001`
 
@@ -31,13 +32,14 @@
 4. **前端共用元件與三大模組整合**
    - `components/common/AttachmentManager.tsx`：提供點擊/多選圖片上傳、縮圖網格預覽、行內二次刪除確認、全螢幕燈箱放大預覽（Lightbox）及圖片下載按鈕。
    - `components/common/AttachmentModal.tsx`：供表格列直接開啟單據附件管理彈窗。
+   - `components/common/PendingFilesPicker.tsx`：新增工單／紀錄表單專用待上傳照片選取器，於清空 `input.value` 前同步快照複製 `FileList`（修正 React 18 延遲 state updater 導致 `e.target.files` 被清空而未上傳的問題），並提供即時縮圖預覽與移除功能。
    - `components/maintenance/MaintenanceClient.tsx`：
      - 工單列表顯示 `📎 N 張單據` 標記。
      - 工單詳情 Modal 內嵌 `<AttachmentManager type="maintenance" />`。
-     - 新增／編輯工單 Modal 支援預先選取多張照片並於建單/存檔時同步上傳。
+     - 新增工單 Modal 使用 `<PendingFilesPicker />` 預先選取多張照片並於建單後自動壓縮上傳；編輯工單 Modal 內嵌 `<AttachmentManager />` 直接管理現有與新增照片。
    - `components/refueling/RefuelingClient.tsx` 與 `components/expenses/ExpenseClient.tsx`：
      - 列表操作欄新增單據附件管理按鈕（顯示目前附件數量徽章）並開啟 `<AttachmentModal />`。
-     - 新增／編輯 Modal 內建選填單據照片選取器，於存檔後自動上傳。
+     - 新增 Modal 使用 `<PendingFilesPicker />`，編輯 Modal 內嵌 `<AttachmentManager />`。
 
 ---
 
@@ -58,6 +60,7 @@
 | `CarVitals/app/api/expenses/[recordId]/route.ts` | 刪除費用紀錄時連帶刪除 `expense_attachments` |
 | `CarVitals/components/common/AttachmentManager.tsx` | 單據照片上傳、縮圖網格、燈箱預覽、下載與刪除元件 |
 | `CarVitals/components/common/AttachmentModal.tsx` | 單據附件管理共用彈窗包裝元件 |
+| `CarVitals/components/common/PendingFilesPicker.tsx` | 新增表單待上傳照片選取器（修正 React 18 FileList 同步快照與即時縮圖預覽） |
 | `CarVitals/components/maintenance/MaintenanceClient.tsx` | 整合工單附件徽章、詳情附件管理與建單預先選圖上傳 |
 | `CarVitals/components/refueling/RefuelingClient.tsx` | 整合加油單據附件按鈕、管理彈窗與建單預先選圖上傳 |
 | `CarVitals/components/expenses/ExpenseClient.tsx` | 整合費用單據附件按鈕、管理彈窗與建單預先選圖上傳 |

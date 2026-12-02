@@ -1,0 +1,118 @@
+'use client';
+
+import { useEffect, useMemo, useRef } from 'react';
+import { Camera, X } from 'lucide-react';
+import { formatFileSize } from '@/lib/image-compress';
+
+interface PendingFilesPickerProps {
+  files: File[];
+  onChange: (next: File[]) => void;
+  label?: string;
+  placeholder?: string;
+}
+
+/**
+ * 新增表單專用待上傳照片選取器：
+ * 在清空 input.value 前同步複製 FileList，避免 React 18 延遲更新時取得空陣列。
+ */
+export default function PendingFilesPicker({
+  files,
+  onChange,
+  label = '附加單據照片（選填，將自動壓縮上傳）',
+  placeholder = '點擊選取單據或施工照片（可多選）',
+}: PendingFilesPickerProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const previews = useMemo(
+    () => files.map((file) => ({ file, url: URL.createObjectURL(file) })),
+    [files]
+  );
+
+  useEffect(() => {
+    return () => {
+      previews.forEach((p) => URL.revokeObjectURL(p.url));
+    };
+  }, [previews]);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = e.target.files ? Array.from(e.target.files) : [];
+    e.target.value = '';
+    if (selected.length > 0) {
+      onChange([...files, ...selected]);
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <label className="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
+        <Camera className="h-3.5 w-3.5 text-primary" />
+        {label}
+      </label>
+
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => inputRef.current?.click()}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            inputRef.current?.click();
+          }
+        }}
+        className="flex items-center justify-between px-3 py-2.5 rounded-xl border border-dashed border-border hover:border-primary/50 hover:bg-primary/5 transition-colors cursor-pointer"
+      >
+        <span className="text-xs text-muted-foreground">
+          {files.length > 0
+            ? `已選取 ${files.length} 張照片，將於儲存後自動上傳`
+            : placeholder}
+        </span>
+        <span className="px-2.5 py-1 rounded-lg bg-muted text-foreground font-bold text-[11px] shrink-0">
+          選擇照片
+        </span>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={handleFileChange}
+        />
+      </div>
+
+      {previews.length > 0 && (
+        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 pt-1">
+          {previews.map(({ file, url }, idx) => (
+            <div
+              key={`${file.name}-${file.size}-${idx}`}
+              className="relative rounded-xl border border-border bg-muted/30 overflow-hidden group"
+            >
+              <div className="aspect-[4/3] bg-black/10 overflow-hidden">
+                <img
+                  src={url}
+                  alt={file.name}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div className="px-1.5 py-1 text-[10px] truncate bg-card text-foreground font-medium">
+                {file.name}
+                {file.size > 0 && (
+                  <span className="block text-[9px] text-muted-foreground">
+                    {formatFileSize(file.size)}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                title="移除照片"
+                onClick={() => onChange(files.filter((_, i) => i !== idx))}
+                className="absolute top-1 right-1 p-1 rounded-full bg-black/70 text-white hover:bg-destructive transition-colors cursor-pointer"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
