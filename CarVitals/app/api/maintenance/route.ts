@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { syncMaintenanceItems } from '@/lib/maintenance-items';
 
 export const dynamic = 'force-dynamic';
 
@@ -118,31 +119,8 @@ export async function POST(request: Request) {
       ]
     });
 
-    // 批次寫入零件細項
-    if (Array.isArray(items) && items.length > 0) {
-      for (const item of items) {
-        if (!item.item_name) continue;
-        await db.execute({
-          sql: `
-            INSERT INTO maintenance_items (
-              record_id, item_name, spec_detail, lifespan_date, lifespan_mileage,
-              unit_price, quantity, subtotal, remarks, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-          `,
-          args: [
-            record_id,
-            item.item_name.trim(),
-            item.spec_detail || null,
-            item.lifespan_date || null,
-            item.lifespan_mileage ? Number(item.lifespan_mileage) : null,
-            item.unit_price ? Number(item.unit_price) : 0,
-            item.quantity ? Number(item.quantity) : 1,
-            item.subtotal ? Number(item.subtotal) : 0,
-            item.remarks || null,
-          ]
-        });
-      }
-    }
+    // 批次寫入零件細項 (單次 db.batch 寫入)
+    await syncMaintenanceItems(db, record_id, items, false);
 
     // 若本次保養里程大於車輛目前里程，自動同步更新車輛里程
     const currentM = Number(vCheck.rows[0].current_mileage || 0);

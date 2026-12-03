@@ -7,7 +7,14 @@ import { usePreferences } from '@/components/PreferencesProvider';
 import { convertDistance, getDistanceUnitLabel, formatCurrency, getCurrencySymbol } from '@/lib/preferences';
 import AttachmentManager from '@/components/common/AttachmentManager';
 import PendingFilesPicker from '@/components/common/PendingFilesPicker';
+import MaintenanceItemsEditor, {
+  type EditableMaintenanceItem,
+  createEmptyMaintenanceItem,
+  mapRecordItemsToEditable,
+  calculateItemsSubtotalSum,
+} from './MaintenanceItemsEditor';
 import { uploadRecordAttachments } from '@/lib/image-compress';
+import type { ServiceCatalogItem, PartCatalogItem } from '@/lib/catalog-helpers';
 
 export default function MaintenanceClient({ locale }: { locale: string }) {
   const router = useRouter();
@@ -23,6 +30,8 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
 
   const [records, setRecords] = useState<any[]>([]);
   const [vehicles, setVehicles] = useState<any[]>([]);
+  const [serviceCatalog, setServiceCatalog] = useState<ServiceCatalogItem[]>([]);
+  const [partCatalog, setPartCatalog] = useState<PartCatalogItem[]>([]);
   const [selectedVehicleId, setSelectedVehicleId] = useState(urlVehicleId);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -42,6 +51,9 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
   const [newAmount, setNewAmount] = useState('');
   const [newPaymentMethod, setNewPaymentMethod] = useState('現金');
   const [newNotes, setNewNotes] = useState('');
+  const [newItems, setNewItems] = useState<EditableMaintenanceItem[]>([createEmptyMaintenanceItem()]);
+  const [loadingEditItems, setLoadingEditItems] = useState(false);
+  const [amountManuallyEdited, setAmountManuallyEdited] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -82,8 +94,22 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
     }
   };
 
+  const fetchCatalog = async () => {
+    try {
+      const res = await fetch('/api/maintenance/catalog');
+      if (res.ok) {
+        const data = await res.json();
+        setServiceCatalog(data.services || []);
+        setPartCatalog(data.parts || []);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
   useEffect(() => {
     fetchVehicles();
+    fetchCatalog();
   }, []);
 
   useEffect(() => {
@@ -128,30 +154,73 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
     setNewMileage('');
     setNewTitle('');
     setNewAmount('');
+    setAmountManuallyEdited(false);
     setNewPaymentMethod('現金');
     setNewNotes('');
+    setNewItems([createEmptyMaintenanceItem()]);
+    setLoadingEditItems(false);
     setPendingFiles([]);
     setError('');
     setShowAddModal(true);
   };
 
-  const openEditModal = (r: any) => {
+  const openEditModal = async (r: any) => {
     setEditingRecord(r);
     setNewVehicleId(r.vehicle_id);
     setNewDate(r.record_date ? String(r.record_date).split(' ')[0] : new Date().toISOString().split('T')[0]);
     setNewMileage(r.mileage !== undefined && r.mileage !== null ? String(r.mileage) : '');
     setNewTitle(r.title || '');
     setNewAmount(r.total_amount !== undefined && r.total_amount !== null ? String(r.total_amount) : '');
+    setAmountManuallyEdited(true);
     setNewPaymentMethod(r.payment_method || '現金');
     setNewNotes(r.notes || '');
+    setNewItems([]);
+    setLoadingEditItems(true);
     setPendingFiles([]);
     setError('');
     setShowAddModal(true);
+
+    try {
+      const res = await fetch(`/api/maintenance/${r.record_id}`);
+      if (res.ok) {
+        const data = await res.json();
+        setNewItems(mapRecordItemsToEditable(data.items || []));
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoadingEditItems(false);
+    }
+  };
+
+  const handleItemsChange = (nextItems: EditableMaintenanceItem[]) => {
+    setNewItems(nextItems);
+    if (!amountManuallyEdited) {
+      const sum = calculateItemsSubtotalSum(nextItems);
+      setNewAmount(sum > 0 ? String(sum) : '');
+    }
   };
 
   const handleSaveRecord = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    // 檢核：有填寫細項其他欄位卻遺漏品項名稱時提示使用者
+    for (let i = 0; i < newItems.length; i++) {
+      const it = newItems[i];
+      const hasAnyValue =
+        it.spec_detail.trim() ||
+        it.lifespan_date.trim() ||
+        it.lifespan_mileage.trim() ||
+        it.unit_price.trim() ||
+        it.subtotal.trim() ||
+        it.remarks.trim();
+      if (!it.item_name.trim() && hasAnyValue) {
+        setError(`第 ${i + 1} 筆零件細項缺少「品項名稱」，請補齊名稱或刪除該列`);
+        return;
+      }
+    }
+
     setSubmitting(true);
 
     try {
@@ -159,18 +228,43 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
       const endpoint = isEdit ? `/api/maintenance/${editingRecord.record_id}` : '/api/maintenance';
       const method = isEdit ? 'PUT' : 'POST';
 
+      const itemsPayload = newItems
+        .filter((it) => it.item_name.trim().length > 0)
+        .map((it) => ({
+          item_name: it.item_name.trim(),
+          spec_detail: it.spec_detail.trim(),
+          lifespan_date: it.lifespan_date.trim(),
+          lifespan_mileage: it.lifespan_mileage ? Number(it.lifespan_mileage) : null,
+          unit_price: it.unit_price !== '' ? Number(it.unit_price) : 0,
+          quantity: it.quantity !== '' ? Number(it.quantity) : 1,
+          subtotal: it.subtotal !== '' ? Number(it.subtotal) : undefined,
+          remarks: it.remarks.trim(),
+        }));
+
+      const effectiveTotal =
+        newAmount !== ''
+          ? Number(newAmount)
+          : itemsPayload.length > 0
+          ? calculateItemsSubtotalSum(newItems)
+          : 0;
+
+      const payload: Record<string, any> = {
+        vehicle_id: newVehicleId,
+        record_date: newDate,
+        mileage: newMileage ? Number(newMileage) : 0,
+        title: newTitle,
+        total_amount: effectiveTotal,
+        payment_method: newPaymentMethod,
+        notes: newNotes,
+      };
+      if (!isEdit || !loadingEditItems) {
+        payload.items = itemsPayload;
+      }
+
       const res = await fetch(endpoint, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          vehicle_id: newVehicleId,
-          record_date: newDate,
-          mileage: newMileage ? Number(newMileage) : 0,
-          title: newTitle,
-          total_amount: newAmount ? Number(newAmount) : 0,
-          payment_method: newPaymentMethod,
-          notes: newNotes,
-        }),
+        body: JSON.stringify(payload),
       });
 
       const data = await res.json();
@@ -184,7 +278,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
           record_date: newDate,
           mileage: newMileage ? Number(newMileage) : 0,
           title: newTitle,
-          total_amount: newAmount ? Number(newAmount) : 0,
+          total_amount: effectiveTotal,
           payment_method: newPaymentMethod,
           notes: newNotes,
         });
@@ -515,11 +609,16 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
       {/* 新增 / 編輯工單 Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl border border-border bg-card p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-foreground">{editingRecord ? '編輯保養工單' : '登記保養工單'}</h3>
-              <button onClick={() => setShowAddModal(false)} className="text-muted-foreground hover:bg-muted p-1 rounded-lg">
-                <X className="h-4 w-4" />
+          <div className="w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-3xl border border-border bg-card p-6 sm:p-7 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div>
+                <h3 className="text-xl font-black text-foreground">{editingRecord ? '編輯保養工單與零件細項' : '登記保養工單與零件細項'}</h3>
+                <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+                  一次完成工單主檔與多筆零件細項登錄，將自動同步儀表板零件健康度監控
+                </p>
+              </div>
+              <button onClick={() => setShowAddModal(false)} className="text-muted-foreground hover:bg-muted p-1.5 rounded-lg cursor-pointer">
+                <X className="h-5 w-5" />
               </button>
             </div>
 
@@ -530,7 +629,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
               </div>
             )}
 
-            <form onSubmit={handleSaveRecord} className="space-y-4 text-xs">
+            <form onSubmit={handleSaveRecord} className="space-y-4 text-sm">
               <div className="space-y-1">
                 <label className="font-bold text-muted-foreground">選擇車輛 *</label>
                 <select
@@ -570,26 +669,60 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <label className="font-bold text-muted-foreground">工單標題/主要項目 *</label>
+              <div className="space-y-1.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <label className="font-bold text-muted-foreground">工單標題/主要項目 *</label>
+                  {serviceCatalog.length > 0 && (
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        const chosen = serviceCatalog.find((s) => s.service_name === e.target.value);
+                        if (chosen) {
+                          setNewTitle(chosen.service_name);
+                          if (!newNotes && chosen.default_notes) {
+                            setNewNotes(chosen.default_notes);
+                          }
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded-lg border border-border bg-muted/50 text-xs font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary max-w-full sm:max-w-[260px]"
+                    >
+                      <option value="">＋ 從維修項目目錄快速選取...</option>
+                      {serviceCatalog.map((s) => (
+                        <option key={s.id} value={s.service_name}>
+                          [{s.category}] {s.service_name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+                <datalist id="maintenance-service-catalog">
+                  {serviceCatalog.map((s) => (
+                    <option key={s.id} value={s.service_name} />
+                  ))}
+                </datalist>
                 <input
                   type="text"
                   required
+                  list="maintenance-service-catalog"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="例如: 定期小保養 (機油+機油芯更換)"
+                  placeholder="可自行輸入或從右方選取後台維修項目（例如: 定期小保養）"
                   className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="font-bold text-muted-foreground">總金額 ({currencySymbol})</label>
+                  <label className="text-xs sm:text-sm font-bold text-muted-foreground">總金額 ({currencySymbol})</label>
                   <input
                     type="number"
+                    step="any"
                     value={newAmount}
-                    onChange={(e) => setNewAmount(e.target.value)}
-                    placeholder="例如: 2800"
+                    onChange={(e) => {
+                      setNewAmount(e.target.value);
+                      setAmountManuallyEdited(e.target.value !== '');
+                    }}
+                    placeholder="可由下方細項自動加總或手動輸入"
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm font-mono focus:ring-2 focus:ring-primary focus:outline-none"
                   />
                 </div>
@@ -609,8 +742,21 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                 </div>
               </div>
 
+              {/* 批次填寫多筆零件細項 */}
+              <MaintenanceItemsEditor
+                items={newItems}
+                onChange={handleItemsChange}
+                currency={currency}
+                partCatalog={partCatalog}
+                loading={loadingEditItems}
+                onApplyTotal={(sum) => {
+                  setNewAmount(String(sum));
+                  setAmountManuallyEdited(true);
+                }}
+              />
+
               <div className="space-y-1">
-                <label className="font-bold text-muted-foreground">備註</label>
+                <label className="text-xs sm:text-sm font-bold text-muted-foreground">備註</label>
                 <textarea
                   value={newNotes}
                   onChange={(e) => setNewNotes(e.target.value)}

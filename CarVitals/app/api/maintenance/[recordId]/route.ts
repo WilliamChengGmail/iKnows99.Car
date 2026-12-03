@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { syncVehicleMaxMileage } from '@/lib/vehicle-helpers';
+import { syncMaintenanceItems } from '@/lib/maintenance-items';
 
 export const dynamic = 'force-dynamic';
 
@@ -96,6 +97,7 @@ export async function PUT(
       total_amount,
       payment_method,
       notes,
+      items,
     } = body;
 
     if (!record_date || !title) {
@@ -125,6 +127,11 @@ export async function PUT(
         params.recordId,
       ],
     });
+
+    // 若傳入 items 陣列，同步更新此工單關聯之零件細項
+    if (Array.isArray(items)) {
+      await syncMaintenanceItems(db, params.recordId, items, true);
+    }
 
     await syncVehicleMaxMileage(db, String(record.vehicle_id), true);
 

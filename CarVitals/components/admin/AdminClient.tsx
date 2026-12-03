@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Shield, Users, Car, UserPlus, Check, X, ShieldAlert, RefreshCw, KeyRound, Copy, Crown, ArrowUpCircle, ArrowDownCircle, Lock, ImageIcon } from 'lucide-react';
+import { Shield, Users, Car, UserPlus, Check, X, ShieldAlert, RefreshCw, KeyRound, Copy, Crown, ArrowUpCircle, ArrowDownCircle, Lock, ImageIcon, Wrench, Package } from 'lucide-react';
 import { getEffectiveTierInfo, MEMBERSHIP_TIER_MAP, type MembershipTier } from '@/lib/membership';
+import CatalogManager from './CatalogManager';
 
 export default function AdminClient({ locale }: { locale: string }) {
   const router = useRouter();
@@ -11,6 +12,7 @@ export default function AdminClient({ locale }: { locale: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [activeTab, setActiveTab] = useState<'users' | 'services' | 'parts'>('users');
 
   // 新增使用者表單
   const [newUsername, setNewUsername] = useState('');
@@ -172,33 +174,80 @@ export default function AdminClient({ locale }: { locale: string }) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">使用者與權限後台管理</h1>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">系統後台管理中心</h1>
             <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 text-xs font-bold border border-emerald-500/20">
               Admin Only
             </span>
           </div>
           <p className="text-sm text-muted-foreground mt-1">
-            檢視系統所有使用者帳號、指派權限角色，並管理各使用者名下車輛數據
+            管理系統使用者帳號與群組等級、維護工單維修項目與零件品項主檔目錄
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={fetchUsers}
-            title="重新整理"
-            className="p-2.5 rounded-xl border border-border bg-card hover:bg-muted text-muted-foreground transition-all cursor-pointer"
-          >
-            <RefreshCw className="h-4 w-4" />
-          </button>
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-bold shadow-md shadow-primary/20 transition-all cursor-pointer"
-          >
-            <UserPlus className="h-4 w-4" />
-            建立新使用者
-          </button>
-        </div>
+        {activeTab === 'users' && (
+          <div className="flex items-center gap-2">
+            <button
+              onClick={fetchUsers}
+              title="重新整理"
+              className="p-2.5 rounded-xl border border-border bg-card hover:bg-muted text-muted-foreground transition-all cursor-pointer"
+            >
+              <RefreshCw className="h-4 w-4" />
+            </button>
+            <button
+              onClick={() => setShowAddModal(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-bold shadow-md shadow-primary/20 transition-all cursor-pointer"
+            >
+              <UserPlus className="h-4 w-4" />
+              建立新使用者
+            </button>
+          </div>
+        )}
       </div>
+
+      {/* 後台管理分頁導覽 */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-border">
+        <button
+          type="button"
+          onClick={() => setActiveTab('users')}
+          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-sm font-bold border-b-2 transition-colors cursor-pointer shrink-0 ${
+            activeTab === 'users'
+              ? 'border-primary text-primary bg-primary/5'
+              : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50'
+          }`}
+        >
+          <Users className="h-4 w-4" />
+          使用者與群組等級 ({users.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('services')}
+          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-sm font-bold border-b-2 transition-colors cursor-pointer shrink-0 ${
+            activeTab === 'services'
+              ? 'border-primary text-primary bg-primary/5'
+              : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50'
+          }`}
+        >
+          <Wrench className="h-4 w-4" />
+          維修項目管理
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('parts')}
+          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-sm font-bold border-b-2 transition-colors cursor-pointer shrink-0 ${
+            activeTab === 'parts'
+              ? 'border-primary text-primary bg-primary/5'
+              : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50'
+          }`}
+        >
+          <Package className="h-4 w-4" />
+          零件品項管理
+        </button>
+      </div>
+
+      {activeTab !== 'users' ? (
+        <CatalogManager mode={activeTab} />
+      ) : (
+        <>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="p-5 rounded-2xl border border-border bg-card shadow-sm flex items-center justify-between">
@@ -412,6 +461,8 @@ export default function AdminClient({ locale }: { locale: string }) {
           </div>
         )}
       </div>
+        </>
+      )}
 
       {/* 臨時密碼生成結果彈窗 */}
       {resetResult && (
