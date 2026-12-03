@@ -3,10 +3,13 @@ import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { calculateComponentHealth, ComponentHealth } from '@/lib/health';
 import { mergePreferences } from '@/lib/preferences';
+import { withLoggedRoute } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: Request) {
+export const GET = withLoggedRoute(
+  'DASHBOARD_STATUS',
+  async (request: Request) => {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -141,5 +144,7 @@ export async function GET(request: Request) {
     console.error('取得車輛健康狀態失敗:', error);
     return NextResponse.json({ error: error.message || '取得健康狀態失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'dashboard/status' }
+);
 

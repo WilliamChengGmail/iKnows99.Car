@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { withLoggedRoute } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: Request) {
+export const GET = withLoggedRoute(
+  'ANALYTICS_OVERVIEW',
+  async (request: Request) => {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -132,4 +135,6 @@ export async function GET(request: Request) {
     console.error('查詢統計分析資料失敗:', error);
     return NextResponse.json({ error: error.message || '查詢失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'analytics/overview' }
+);

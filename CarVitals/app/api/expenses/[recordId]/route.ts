@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { syncVehicleMaxMileage } from '@/lib/vehicle-helpers';
+import { withLoggedRoute } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,10 +33,12 @@ async function getAuthorizedExpenseRecord(recordId: string, user: { userId: numb
   return { ok: true as const, db, record };
 }
 
-export async function PUT(
-  request: Request,
-  { params }: { params: { recordId: string } }
-) {
+export const PUT = withLoggedRoute(
+  'EXPENSES_UPDATE',
+  async (
+    request: Request,
+    { params }: { params: { recordId: string } }
+  ) => {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -104,12 +107,16 @@ export async function PUT(
     console.error('更新費用紀錄失敗:', error);
     return NextResponse.json({ error: error.message || '更新失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'expenses' }
+);
 
-export async function DELETE(
-  request: Request,
-  { params }: { params: { recordId: string } }
-) {
+export const DELETE = withLoggedRoute(
+  'EXPENSES_DELETE',
+  async (
+    request: Request,
+    { params }: { params: { recordId: string } }
+  ) => {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -145,4 +152,6 @@ export async function DELETE(
     console.error('刪除費用紀錄失敗:', error);
     return NextResponse.json({ error: error.message || '刪除失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'expenses' }
+);

@@ -3,11 +3,14 @@ import type { InStatement } from '@libsql/client';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { inferPartCategory, inferServiceCategory } from '@/lib/catalog-helpers';
+import { withLoggedRoute } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
 /** 後台管理：查詢全部維修項目與零件品項（含停用與工單使用次數統計） */
-export async function GET() {
+export const GET = withLoggedRoute(
+  'ADMIN_LIST_CATALOG',
+  async () => {
   try {
     const user = await getCurrentUser();
     if (!user || user.role !== 'admin') {
@@ -40,10 +43,14 @@ export async function GET() {
     console.error('後台查詢維修目錄失敗:', error);
     return NextResponse.json({ error: error.message || '查詢失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'admin/catalog' }
+);
 
 /** 後台管理：新增維修項目／零件品項，或從歷史工單補匯缺漏項目 */
-export async function POST(request: Request) {
+export const POST = withLoggedRoute(
+  'ADMIN_CREATE_OR_SYNC_CATALOG',
+  async (request: Request) => {
   try {
     const user = await getCurrentUser();
     if (!user || user.role !== 'admin') {
@@ -205,4 +212,6 @@ export async function POST(request: Request) {
     console.error('新增維修目錄項目失敗:', error);
     return NextResponse.json({ error: error.message || '新增失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'admin/catalog' }
+);

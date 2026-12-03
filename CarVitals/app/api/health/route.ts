@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
+import { withLoggedRoute } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
-  try {
+export const GET = withLoggedRoute(
+  'SYSTEM_HEALTH_CHECK',
+  async () => {
     const db = getDb();
     const result = await db.execute("SELECT datetime('now') as now, COUNT(*) as count FROM vehicles");
     return NextResponse.json({
@@ -12,10 +14,6 @@ export async function GET() {
       timestamp: result.rows[0].now,
       vehicleCount: Number(result.rows[0].count),
     });
-  } catch (error: any) {
-    return NextResponse.json(
-      { status: 'error', message: error.message },
-      { status: 500 }
-    );
-  }
-}
+  },
+  { source: 'system', target: 'health' }
+);

@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { withLoggedRoute } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
 /** 取得系統啟用中之維修項目與零件品項主檔（供所有已登入車主建單選用） */
-export async function GET() {
+export const GET = withLoggedRoute(
+  'MAINTENANCE_CATALOG_LIST',
+  async () => {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -36,4 +39,6 @@ export async function GET() {
     console.error('查詢維修目錄失敗:', error);
     return NextResponse.json({ error: error.message || '查詢失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'maintenance/catalog' }
+);

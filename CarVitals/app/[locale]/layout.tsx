@@ -5,6 +5,7 @@ import { locales } from '@/i18n';
 import { ThemeProvider } from '@/components/ThemeProvider';
 import { PreferencesProvider } from '@/components/PreferencesProvider';
 import Navbar from '@/components/layout/Navbar';
+import GlobalErrorMonitor from '@/components/common/GlobalErrorMonitor';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,6 +36,7 @@ export default async function LocaleLayout({
         disableTransitionOnChange
       >
         <PreferencesProvider>
+          <GlobalErrorMonitor />
           <div className="relative flex min-h-screen flex-col">
             <Navbar currentLocale={locale} />
             <main className="flex-1">{children}</main>

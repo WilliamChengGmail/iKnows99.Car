@@ -3,6 +3,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { syncVehicleMaxMileage } from '@/lib/vehicle-helpers';
 import { syncMaintenanceItems } from '@/lib/maintenance-items';
+import { withLoggedRoute } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,10 +36,12 @@ async function getAuthorizedMaintenanceRecord(recordId: string, user: { userId: 
   return { ok: true as const, db, record };
 }
 
-export async function GET(
-  request: Request,
-  { params }: { params: { recordId: string } }
-) {
+export const GET = withLoggedRoute(
+  'MAINTENANCE_DETAIL',
+  async (
+    request: Request,
+    { params }: { params: { recordId: string } }
+  ) => {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -70,12 +73,16 @@ export async function GET(
     console.error('查詢工單詳細失敗:', error);
     return NextResponse.json({ error: error.message || '查詢失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'maintenance' }
+);
 
-export async function PUT(
-  request: Request,
-  { params }: { params: { recordId: string } }
-) {
+export const PUT = withLoggedRoute(
+  'MAINTENANCE_UPDATE',
+  async (
+    request: Request,
+    { params }: { params: { recordId: string } }
+  ) => {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -144,12 +151,16 @@ export async function PUT(
     console.error('更新維修工單失敗:', error);
     return NextResponse.json({ error: error.message || '更新失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'maintenance' }
+);
 
-export async function DELETE(
-  request: Request,
-  { params }: { params: { recordId: string } }
-) {
+export const DELETE = withLoggedRoute(
+  'MAINTENANCE_DELETE',
+  async (
+    request: Request,
+    { params }: { params: { recordId: string } }
+  ) => {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -191,5 +202,7 @@ export async function DELETE(
     console.error('刪除維修工單失敗:', error);
     return NextResponse.json({ error: error.message || '刪除失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'maintenance' }
+);
 

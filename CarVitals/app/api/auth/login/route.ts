@@ -4,10 +4,13 @@ import { getDb } from '@/lib/db';
 import { signToken, COOKIE_NAME } from '@/lib/auth';
 import { mergePreferences } from '@/lib/preferences';
 import { normalizeMembershipTier } from '@/lib/membership';
+import { withLoggedRoute } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(request: Request) {
+export const POST = withLoggedRoute(
+  'AUTH_LOGIN',
+  async (request: Request) => {
   try {
     const { username, password } = await request.json();
 
@@ -91,4 +94,6 @@ export async function POST(request: Request) {
     console.error('登入錯誤:', error);
     return NextResponse.json({ error: error.message || '系統發生錯誤' }, { status: 500 });
   }
-}
+},
+  { source: 'auth', target: 'auth/login' }
+);

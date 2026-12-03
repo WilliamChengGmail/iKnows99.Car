@@ -3,10 +3,13 @@ import bcrypt from 'bcryptjs';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { isValidMembershipTier, normalizeMembershipTier } from '@/lib/membership';
+import { withLoggedRoute } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export const GET = withLoggedRoute(
+  'ADMIN_LIST_USERS',
+  async () => {
   try {
     const user = await getCurrentUser();
     if (!user || user.role !== 'admin') {
@@ -38,9 +41,13 @@ export async function GET() {
     console.error('查詢使用者列表失敗:', error);
     return NextResponse.json({ error: error.message || '查詢失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'admin/users' }
+);
 
-export async function POST(request: Request) {
+export const POST = withLoggedRoute(
+  'ADMIN_CREATE_USER',
+  async (request: Request) => {
   try {
     const user = await getCurrentUser();
     if (!user || user.role !== 'admin') {
@@ -92,5 +99,7 @@ export async function POST(request: Request) {
   } catch (error: any) {
     return NextResponse.json({ error: error.message || '建立使用者失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'admin/users' }
+);
 

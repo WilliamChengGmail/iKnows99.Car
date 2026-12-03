@@ -3,10 +3,13 @@ import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { DEFAULT_PREFERENCES, mergePreferences } from '@/lib/preferences';
 import { canUploadAttachments, normalizeMembershipTier } from '@/lib/membership';
+import { withLoggedRoute } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export const GET = withLoggedRoute(
+  'USER_PREFERENCES_GET',
+  async () => {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -49,9 +52,13 @@ export async function GET() {
     console.error('取得使用者偏好失敗:', error);
     return NextResponse.json({ error: error.message || '取得偏好失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'user/preferences' }
+);
 
-export async function PUT(request: Request) {
+export const PUT = withLoggedRoute(
+  'USER_PREFERENCES_UPDATE',
+  async (request: Request) => {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -114,5 +121,7 @@ export async function PUT(request: Request) {
     console.error('更新使用者偏好失敗:', error);
     return NextResponse.json({ error: error.message || '更新偏好失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'user/preferences' }
+);
 

@@ -2,13 +2,16 @@ import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { isValidMembershipTier } from '@/lib/membership';
+import { withLoggedRoute } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
-export async function PUT(
-  request: Request,
-  { params }: { params: { userId: string } }
-) {
+export const PUT = withLoggedRoute(
+  'ADMIN_UPDATE_USER',
+  async (
+    request: Request,
+    { params }: { params: { userId: string } }
+  ) => {
   try {
     const currentUser = await getCurrentUser();
     if (!currentUser || currentUser.role !== 'admin') {
@@ -80,5 +83,7 @@ export async function PUT(
   } catch (error: any) {
     return NextResponse.json({ error: error.message || '更新失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'admin/users' }
+);
 

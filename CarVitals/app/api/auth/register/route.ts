@@ -2,10 +2,13 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { getDb } from '@/lib/db';
 import { signToken, COOKIE_NAME } from '@/lib/auth';
+import { withLoggedRoute } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(request: Request) {
+export const POST = withLoggedRoute(
+  'AUTH_REGISTER',
+  async (request: Request) => {
   try {
     const { username, password, email } = await request.json();
 
@@ -80,4 +83,6 @@ export async function POST(request: Request) {
     console.error('註冊錯誤:', error);
     return NextResponse.json({ error: error.message || '註冊失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'auth', target: 'auth/register' }
+);

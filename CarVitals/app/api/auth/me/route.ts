@@ -2,10 +2,13 @@ import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { canUploadAttachments, normalizeMembershipTier } from '@/lib/membership';
+import { withLoggedRoute } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export const GET = withLoggedRoute(
+  'AUTH_ME',
+  async () => {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: '未登入' }, { status: 401 });
@@ -35,4 +38,6 @@ export async function GET() {
       mustChangePassword: Number(userData.must_change_password) === 1,
     }
   });
-}
+},
+  { source: 'auth', target: 'auth/me' }
+);

@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { withLoggedRoute } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: Request) {
+export const GET = withLoggedRoute(
+  'EXPENSES_LIST',
+  async (request: Request) => {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -78,9 +81,13 @@ export async function GET(request: Request) {
     console.error('查詢其他費用失敗:', error);
     return NextResponse.json({ error: error.message || '查詢失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'expenses' }
+);
 
-export async function POST(request: Request) {
+export const POST = withLoggedRoute(
+  'EXPENSES_CREATE',
+  async (request: Request) => {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -161,5 +168,7 @@ export async function POST(request: Request) {
     console.error('新增其他費用失敗:', error);
     return NextResponse.json({ error: error.message || '新增失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'expenses' }
+);
 

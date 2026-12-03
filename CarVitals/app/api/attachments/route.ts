@@ -7,12 +7,15 @@ import {
   verifyRecordAccessForAttachment,
   verifyUserUploadPermission,
 } from '@/lib/attachment-helpers';
+import { withLoggedRoute } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
 const MAX_DATA_URL_LENGTH = 2_800_000; // 約 2MB base64
 
-export async function GET(request: Request) {
+export const GET = withLoggedRoute(
+  'ATTACHMENTS_LIST',
+  async (request: Request) => {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -49,9 +52,13 @@ export async function GET(request: Request) {
     console.error('查詢單據附件失敗:', error);
     return NextResponse.json({ error: error.message || '查詢附件失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'attachments' }
+);
 
-export async function POST(request: Request) {
+export const POST = withLoggedRoute(
+  'ATTACHMENTS_UPLOAD',
+  async (request: Request) => {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -120,4 +127,6 @@ export async function POST(request: Request) {
     console.error('上傳單據附件失敗:', error);
     return NextResponse.json({ error: error.message || '上傳失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'attachments' }
+);

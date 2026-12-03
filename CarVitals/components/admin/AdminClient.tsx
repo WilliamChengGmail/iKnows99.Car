@@ -2,9 +2,10 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Shield, Users, Car, UserPlus, Check, X, ShieldAlert, RefreshCw, KeyRound, Copy, Crown, ArrowUpCircle, ArrowDownCircle, Lock, ImageIcon, Wrench, Package } from 'lucide-react';
+import { Shield, Users, Car, UserPlus, Check, X, ShieldAlert, RefreshCw, KeyRound, Copy, Crown, ArrowUpCircle, ArrowDownCircle, Lock, ImageIcon, Wrench, Package, ScrollText } from 'lucide-react';
 import { getEffectiveTierInfo, MEMBERSHIP_TIER_MAP, type MembershipTier } from '@/lib/membership';
 import CatalogManager from './CatalogManager';
+import SystemLogsManager from './SystemLogsManager';
 
 export default function AdminClient({ locale }: { locale: string }) {
   const router = useRouter();
@@ -12,7 +13,8 @@ export default function AdminClient({ locale }: { locale: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
-  const [activeTab, setActiveTab] = useState<'users' | 'services' | 'parts'>('users');
+  const [activeTab, setActiveTab] = useState<'users' | 'services' | 'parts' | 'logs'>('users');
+  const [unresolvedAnomalyCount, setUnresolvedAnomalyCount] = useState(0);
 
   // 新增使用者表單
   const [newUsername, setNewUsername] = useState('');
@@ -51,6 +53,14 @@ export default function AdminClient({ locale }: { locale: string }) {
 
   useEffect(() => {
     fetchUsers();
+    fetch('/api/admin/logs?pageSize=10')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.stats) {
+          setUnresolvedAnomalyCount(Number(data.stats.unresolvedAnomalies || 0));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const handleToggleStatus = async (userId: number, currentStatus: number) => {
@@ -242,9 +252,28 @@ export default function AdminClient({ locale }: { locale: string }) {
           <Package className="h-4 w-4" />
           零件品項管理
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('logs')}
+          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-sm font-bold border-b-2 transition-colors cursor-pointer shrink-0 ${
+            activeTab === 'logs'
+              ? 'border-primary text-primary bg-primary/5'
+              : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50'
+          }`}
+        >
+          <ScrollText className="h-4 w-4" />
+          系統日誌與異常監控
+          {unresolvedAnomalyCount > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full bg-destructive text-destructive-foreground text-[11px] font-black leading-none">
+              {unresolvedAnomalyCount}
+            </span>
+          )}
+        </button>
       </div>
 
-      {activeTab !== 'users' ? (
+      {activeTab === 'logs' ? (
+        <SystemLogsManager onStatsUpdated={setUnresolvedAnomalyCount} />
+      ) : activeTab !== 'users' ? (
         <CatalogManager mode={activeTab} />
       ) : (
         <>

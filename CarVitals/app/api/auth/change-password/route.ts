@@ -2,10 +2,13 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { getCurrentUser, signToken, COOKIE_NAME } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { withLoggedRoute } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(request: Request) {
+export const POST = withLoggedRoute(
+  'AUTH_CHANGE_PASSWORD',
+  async (request: Request) => {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -93,5 +96,7 @@ export async function POST(request: Request) {
     console.error('修改密碼失敗:', error);
     return NextResponse.json({ error: error.message || '修改密碼失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'auth', target: 'auth/change-password' }
+);
 

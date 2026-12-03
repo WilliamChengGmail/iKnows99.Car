@@ -1,14 +1,17 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { withLoggedRoute } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
 /** 後台管理：修改維修項目或零件品項主檔 */
-export async function PUT(
-  request: Request,
-  { params }: { params: { id: string } }
-) {
+export const PUT = withLoggedRoute(
+  'ADMIN_UPDATE_CATALOG',
+  async (
+    request: Request,
+    { params }: { params: { id: string } }
+  ) => {
   try {
     const user = await getCurrentUser();
     if (!user || user.role !== 'admin') {
@@ -129,13 +132,17 @@ export async function PUT(
     console.error('更新維修目錄項目失敗:', error);
     return NextResponse.json({ error: error.message || '更新失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'admin/catalog' }
+);
 
 /** 後台管理：刪除維修項目或零件品項主檔（不影響既有歷史工單紀錄） */
-export async function DELETE(
-  request: Request,
-  { params }: { params: { id: string } }
-) {
+export const DELETE = withLoggedRoute(
+  'ADMIN_DELETE_CATALOG',
+  async (
+    request: Request,
+    { params }: { params: { id: string } }
+  ) => {
   try {
     const user = await getCurrentUser();
     if (!user || user.role !== 'admin') {
@@ -168,4 +175,6 @@ export async function DELETE(
     console.error('刪除維修目錄項目失敗:', error);
     return NextResponse.json({ error: error.message || '刪除失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'admin/catalog' }
+);

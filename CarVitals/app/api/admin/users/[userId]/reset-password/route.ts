@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { withLoggedRoute } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,10 +18,12 @@ function generateRandomPassword(length = 8): string {
   return pwd;
 }
 
-export async function POST(
-  request: Request,
-  { params }: { params: { userId: string } }
-) {
+export const POST = withLoggedRoute(
+  'ADMIN_RESET_PASSWORD',
+  async (
+    request: Request,
+    { params }: { params: { userId: string } }
+  ) => {
   try {
     const currentUser = await getCurrentUser();
     if (!currentUser || currentUser.role !== 'admin') {
@@ -69,5 +72,7 @@ export async function POST(
     console.error('重置密碼失敗:', error);
     return NextResponse.json({ error: error.message || '重置密碼失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'admin/users/reset-password' }
+);
 

@@ -6,13 +6,16 @@ import {
   isValidAttachmentType,
   verifyRecordAccessForAttachment,
 } from '@/lib/attachment-helpers';
+import { withLoggedRoute } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
-export async function DELETE(
-  request: Request,
-  { params }: { params: { attachmentId: string } }
-) {
+export const DELETE = withLoggedRoute(
+  'ATTACHMENTS_DELETE',
+  async (
+    request: Request,
+    { params }: { params: { attachmentId: string } }
+  ) => {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -59,4 +62,6 @@ export async function DELETE(
     console.error('刪除單據附件失敗:', error);
     return NextResponse.json({ error: error.message || '刪除失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'attachments' }
+);

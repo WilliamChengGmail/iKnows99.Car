@@ -2,10 +2,13 @@ import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { syncMaintenanceItems } from '@/lib/maintenance-items';
+import { withLoggedRoute } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: Request) {
+export const GET = withLoggedRoute(
+  'MAINTENANCE_LIST',
+  async (request: Request) => {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -56,9 +59,13 @@ export async function GET(request: Request) {
     console.error('查詢維修工單失敗:', error);
     return NextResponse.json({ error: error.message || '查詢失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'maintenance' }
+);
 
-export async function POST(request: Request) {
+export const POST = withLoggedRoute(
+  'MAINTENANCE_CREATE',
+  async (request: Request) => {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -141,5 +148,7 @@ export async function POST(request: Request) {
     console.error('新增維修工單失敗:', error);
     return NextResponse.json({ error: error.message || '新增失敗' }, { status: 500 });
   }
-}
+},
+  { source: 'api', target: 'maintenance' }
+);
 
