@@ -1,6 +1,7 @@
 'use client';
 
 import { Plus, Trash2, Package, Sparkles, Calculator, Copy } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { formatCurrency, getCurrencySymbol, type UserPreferences } from '@/lib/preferences';
 import type { PartCatalogItem } from '@/lib/catalog-helpers';
 
@@ -125,6 +126,7 @@ export default function MaintenanceItemsEditor({
   loading = false,
   onApplyTotal,
 }: MaintenanceItemsEditorProps) {
+  const t = useTranslations('maintenance.itemsEditor');
   const currencySymbol = getCurrencySymbol(currency);
   const itemsSum = calculateItemsSubtotalSum(items);
   const namedCount = items.filter((item) => item.item_name.trim().length > 0).length;
@@ -250,13 +252,13 @@ export default function MaintenanceItemsEditor({
         <div>
           <h4 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-2">
             <Package className="h-4 w-4 text-primary" />
-            零件與保養細項（可一次批次填寫多筆）
+            {t('title')}
             <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-bold">
-              已填 {namedCount} 項
+              {t('filledBadge', { count: namedCount })}
             </span>
           </h4>
           <p className="text-xs text-muted-foreground mt-0.5">
-            填寫更換之零件與壽命基準（如「6個月」、「10000」km），將自動連動儀表板零件健康壽命監控
+            {t('subtitle')}
           </p>
         </div>
 
@@ -267,7 +269,7 @@ export default function MaintenanceItemsEditor({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-300 text-xs font-bold transition-colors cursor-pointer"
           >
             <Sparkles className="h-3.5 w-3.5" />
-            帶入小保養常用組
+            {t('presetBtn')}
           </button>
           <button
             type="button"
@@ -275,19 +277,19 @@ export default function MaintenanceItemsEditor({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary border border-primary/25 text-xs font-bold transition-colors cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
-            新增一筆零件
+            {t('addRowBtn')}
           </button>
         </div>
       </div>
 
       {loading ? (
         <div className="py-6 text-center text-xs sm:text-sm text-muted-foreground">
-          正在載入原有零件細項...
+          {t('loadingItems')}
         </div>
       ) : items.length === 0 ? (
         <div className="py-6 px-4 rounded-xl border border-dashed border-border bg-card/50 text-center space-y-2">
           <p className="text-xs sm:text-sm text-muted-foreground">
-            目前尚未加入零件細項（若僅登記工單總額可直接儲存，或點擊下方按鈕批次填寫細項）
+            {t('emptyHint')}
           </p>
           <button
             type="button"
@@ -295,7 +297,7 @@ export default function MaintenanceItemsEditor({
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:bg-primary/90 cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
-            新增第一筆零件
+            {t('addFirstBtn')}
           </button>
         </div>
       ) : (
@@ -307,12 +309,12 @@ export default function MaintenanceItemsEditor({
             >
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-border/60">
                 <span className="text-xs sm:text-sm font-bold text-primary font-mono">
-                  #{idx + 1} 零件／工項
+                  {t('rowIndexTitle', { index: idx + 1 })}
                 </span>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    title="複製此列"
+                    title={t('duplicateTooltip')}
                     onClick={() => handleDuplicateRow(item)}
                     className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
                   >
@@ -320,7 +322,7 @@ export default function MaintenanceItemsEditor({
                   </button>
                   <button
                     type="button"
-                    title="刪除此列"
+                    title={t('removeTooltip')}
                     onClick={() => handleRemoveRow(item.localId)}
                     className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
                   >
@@ -333,55 +335,55 @@ export default function MaintenanceItemsEditor({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-muted-foreground">
-                    品項名稱 *
+                    {t('itemNameLabel')}
                   </label>
                   <input
                     type="text"
                     list="common-maintenance-items"
                     value={item.item_name}
                     onChange={(e) => updateItemField(item.localId, 'item_name', e.target.value)}
-                    placeholder="例如: 機油 / 機油芯"
+                    placeholder={t('itemNamePlaceholder')}
                     className="w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm font-semibold focus:ring-2 focus:ring-primary focus:outline-none"
                   />
                 </div>
 
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-muted-foreground">
-                    規格說明
+                    {t('specLabel')}
                   </label>
                   <input
                     type="text"
                     value={item.spec_detail}
                     onChange={(e) => updateItemField(item.localId, 'spec_detail', e.target.value)}
-                    placeholder="例如: 5W/20 / 原廠料號"
+                    placeholder={t('specPlaceholder')}
                     className="w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
                   />
                 </div>
 
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-muted-foreground">
-                    時間壽命
+                    {t('lifespanDateLabel')}
                   </label>
                   <input
                     type="text"
                     list="common-lifespan-dates"
                     value={item.lifespan_date}
                     onChange={(e) => updateItemField(item.localId, 'lifespan_date', e.target.value)}
-                    placeholder="例: 6個月 / 1年"
+                    placeholder={t('lifespanDatePlaceholder')}
                     className="w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
                   />
                 </div>
 
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-muted-foreground">
-                    壽命里程 (km 基準)
+                    {t('lifespanMileageLabel')}
                   </label>
                   <input
                     type="number"
                     min="0"
                     value={item.lifespan_mileage}
                     onChange={(e) => updateItemField(item.localId, 'lifespan_mileage', e.target.value)}
-                    placeholder="例: 10000"
+                    placeholder={t('lifespanMileagePlaceholder')}
                     className="w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm font-mono focus:ring-2 focus:ring-primary focus:outline-none"
                   />
                 </div>
@@ -391,7 +393,7 @@ export default function MaintenanceItemsEditor({
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-muted-foreground">
-                    單價 ({currencySymbol})
+                    {t('unitPriceLabel', { symbol: currencySymbol })}
                   </label>
                   <input
                     type="number"
@@ -406,7 +408,7 @@ export default function MaintenanceItemsEditor({
 
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-muted-foreground">
-                    數量
+                    {t('quantityLabel')}
                   </label>
                   <input
                     type="number"
@@ -421,7 +423,7 @@ export default function MaintenanceItemsEditor({
 
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-muted-foreground">
-                    小計 ({currencySymbol})
+                    {t('subtotalLabel', { symbol: currencySymbol })}
                   </label>
                   <input
                     type="number"
@@ -429,20 +431,20 @@ export default function MaintenanceItemsEditor({
                     min="0"
                     value={item.subtotal}
                     onChange={(e) => updateItemField(item.localId, 'subtotal', e.target.value)}
-                    placeholder="自動計算"
+                    placeholder={t('subtotalPlaceholder')}
                     className="w-full px-3 py-2 rounded-lg border border-border bg-background text-emerald-600 dark:text-emerald-400 text-sm font-mono font-bold focus:ring-2 focus:ring-primary focus:outline-none"
                   />
                 </div>
 
                 <div className="space-y-1 col-span-2 sm:col-span-1">
                   <label className="text-xs font-semibold text-muted-foreground">
-                    細項備註
+                    {t('remarksLabel')}
                   </label>
                   <input
                     type="text"
                     value={item.remarks}
                     onChange={(e) => updateItemField(item.localId, 'remarks', e.target.value)}
-                    placeholder="備註說明..."
+                    placeholder={t('remarksPlaceholder')}
                     className="w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
                   />
                 </div>
@@ -458,7 +460,7 @@ export default function MaintenanceItemsEditor({
           <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-foreground">
             <Calculator className="h-4 w-4 text-emerald-500" />
             <span>
-              零件細項合計：
+              {t('sumLabel')}
               <strong className="font-mono text-emerald-500 ml-1">
                 {formatCurrency(itemsSum, currency)}
               </strong>
@@ -472,7 +474,7 @@ export default function MaintenanceItemsEditor({
                 onClick={() => onApplyTotal(itemsSum)}
                 className="px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold transition-colors cursor-pointer"
               >
-                套用合計至工單總金額
+                {t('applyTotalBtn')}
               </button>
             )}
             <button
@@ -481,7 +483,7 @@ export default function MaintenanceItemsEditor({
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted text-foreground text-xs font-bold transition-colors cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
-              再加一列
+              {t('addAnotherBtn')}
             </button>
           </div>
         </div>

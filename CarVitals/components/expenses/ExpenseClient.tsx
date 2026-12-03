@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { Receipt, Calendar, Gauge, DollarSign, Plus, X, Search, PieChart, Pencil, Trash2, Paperclip } from 'lucide-react';
 import { usePreferences } from '@/components/PreferencesProvider';
 import ExpenseCharts from './ExpenseCharts';
@@ -34,19 +35,14 @@ interface ExpenseRecord {
   attachment_count?: number;
 }
 
-const CATEGORIES = [
-  { id: 'all', label: '全部分類' },
-  { id: '其他', label: '其他費用' },
-  { id: '美容洗車', label: '美容洗車' },
-  { id: '停車費', label: '停車費用' },
-  { id: '過路通行費', label: '過路通行費' },
-  { id: '保險規費', label: '保險規費' },
-  { id: '稅金規費', label: '稅金規費' },
-  { id: '改裝配件', label: '改裝配件' },
-  { id: '違規罰單', label: '違規罰單' },
-];
+const CATEGORY_IDS = ['all', '其他', '美容洗車', '停車費', '過路通行費', '保險規費', '稅金規費', '改裝配件', '違規罰單'];
+const KNOWN_EXPENSE_CATEGORIES = new Set(CATEGORY_IDS.filter((id) => id !== 'all'));
+const KNOWN_EXPENSE_PAYMENTS = new Set(['現金', '信用卡', '銀行轉帳', '行動支付', '其他']);
 
 export default function ExpenseClient({ locale }: { locale: string }) {
+  const t = useTranslations('expenses');
+  const tCommon = useTranslations('common');
+  const tMaintenance = useTranslations('maintenance');
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -219,7 +215,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || (isEdit ? '更新失敗' : '新增失敗'));
+        throw new Error(data.error || (isEdit ? tCommon('updateFailed') : tCommon('createFailed')));
       }
 
       const targetRecordId = isEdit ? editingRecord!.record_id : data.record_id;
@@ -229,7 +225,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
         } catch (uploadErr: any) {
           fetchRecords(selectedVehicleId, selectedCategory);
           fetchVehicles();
-          throw new Error(`費用紀錄已儲存，但照片上傳失敗：${uploadErr.message || '請稍後再試'}`);
+          throw new Error(t('savedUploadFailed', { error: uploadErr.message || tMaintenance('uploadRetry') }));
         }
       }
 
@@ -254,7 +250,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
       });
       if (!res.ok) {
         const data = await res.json();
-        throw new Error(data.error || '刪除失敗');
+        throw new Error(data.error || tCommon('deleteFailed'));
       }
       setDeletingRecord(null);
       fetchRecords(selectedVehicleId, selectedCategory);
@@ -298,6 +294,15 @@ export default function ExpenseClient({ locale }: { locale: string }) {
     );
   });
 
+  const formatCategoryLabel = (cat?: string | null) => {
+    const val = cat || '其他';
+    return KNOWN_EXPENSE_CATEGORIES.has(val) ? t(`categories.${val}` as any) : val;
+  };
+  const formatPaymentLabel = (pm?: string | null) => {
+    const val = pm || '現金';
+    return KNOWN_EXPENSE_PAYMENTS.has(val) ? t(`paymentMethods.${val}` as any) : val;
+  };
+
   return (
     <div className="space-y-6">
       {/* 標題與操作區 */}
@@ -305,10 +310,10 @@ export default function ExpenseClient({ locale }: { locale: string }) {
         <div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground flex items-center gap-2">
             <Receipt className="h-7 w-7 text-primary" />
-            其他費用管理
+            {t('title')}
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            分類管理車輛相關之稅金、保險、通行費、美容洗車、停車費與改裝雜項
+            {t('subtitle')}
           </p>
         </div>
         <button
@@ -316,7 +321,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold shadow-lg shadow-primary/25 hover:bg-primary/90 transition-all active:scale-95"
         >
           <Plus className="h-5 w-5" />
-          新增費用項目
+          {t('addRecord')}
         </button>
       </div>
 
@@ -330,7 +335,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
               : 'bg-card border border-border text-muted-foreground hover:bg-muted'
           }`}
         >
-          全部愛車 ({records.length})
+          {tCommon('allVehicles')} ({records.length})
         </button>
         {vehicles.map((v) => (
           <button
@@ -354,7 +359,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
           <div className="p-5 rounded-2xl bg-card border border-border shadow-sm flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between text-muted-foreground text-xs font-medium">
-                <span>累計費用總額</span>
+                <span>{t('kpiTotalSpent')}</span>
                 <DollarSign className="h-4 w-4 text-emerald-500" />
               </div>
               <div className="mt-2 text-3xl font-black text-foreground">
@@ -362,19 +367,19 @@ export default function ExpenseClient({ locale }: { locale: string }) {
               </div>
             </div>
             <div className="mt-3 text-xs text-muted-foreground">
-              共計收錄 {stats.totalRecords} 筆各類花費
+              {t('kpiRecordsCount', { count: stats.totalRecords })}
             </div>
           </div>
 
           <div className="p-5 rounded-2xl bg-card border border-border shadow-sm md:col-span-2">
             <div className="flex items-center justify-between text-muted-foreground text-xs font-medium mb-3">
-              <span>主要費用分類占比</span>
+              <span>{t('kpiCategoryRatio')}</span>
               <PieChart className="h-4 w-4 text-primary" />
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {Object.entries(stats.categoryTotals).map(([cat, amount]) => (
                 <div key={cat} className="p-2.5 rounded-xl bg-muted/30 border border-border/50">
-                  <div className="text-xs text-muted-foreground font-medium">{cat}</div>
+                  <div className="text-xs text-muted-foreground font-medium">{formatCategoryLabel(cat)}</div>
                   <div className="text-sm font-bold text-foreground mt-0.5">
                     {formatCurrency(amount, currency)}
                   </div>
@@ -399,17 +404,17 @@ export default function ExpenseClient({ locale }: { locale: string }) {
 
       {/* 分類快速標籤 */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-        {CATEGORIES.map((cat) => (
+        {CATEGORY_IDS.map((catId) => (
           <button
-            key={cat.id}
-            onClick={() => handleFilterCategory(cat.id)}
+            key={catId}
+            onClick={() => handleFilterCategory(catId)}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 border ${
-              selectedCategory === cat.id
+              selectedCategory === catId
                 ? 'bg-foreground text-background border-foreground shadow-sm'
                 : 'bg-card border-border text-muted-foreground hover:bg-muted'
             }`}
           >
-            {cat.label}
+            {t(`categories.${catId}` as any)}
           </button>
         ))}
       </div>
@@ -421,27 +426,27 @@ export default function ExpenseClient({ locale }: { locale: string }) {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <input
               type="text"
-              placeholder="搜尋項目名稱、車牌、備註..."
+              placeholder={t('searchPlaceholder')}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-9 pr-4 py-2 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
             />
           </div>
           <div className="text-xs text-muted-foreground w-full sm:w-auto text-right">
-            顯示 {filteredRecords.length} 筆紀錄
+            {tCommon('recordsCount', { count: filteredRecords.length })}
           </div>
         </div>
 
         {loading ? (
           <div className="p-12 text-center text-muted-foreground flex flex-col items-center justify-center gap-3">
             <div className="h-6 w-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-            <span>正在載入費用清單...</span>
+            <span>{t('loading')}</span>
           </div>
         ) : filteredRecords.length === 0 ? (
           <div className="p-12 text-center text-muted-foreground flex flex-col items-center justify-center gap-2">
             <Receipt className="h-10 w-10 text-muted-foreground/40 mb-2" />
-            <p className="font-medium text-foreground">尚無費用紀錄</p>
-            <p className="text-xs">點擊右上角「新增費用項目」開始登記</p>
+            <p className="font-medium text-foreground">{t('emptyTitle')}</p>
+            <p className="text-xs">{t('emptySubtitle')}</p>
           </div>
         ) : (
           <>
@@ -457,7 +462,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                             r.expense_category
                           )}`}
                         >
-                          {r.expense_category || '其他'}
+                          {formatCategoryLabel(r.expense_category)}
                         </span>
                         <span className="font-bold text-foreground text-base truncate">{r.title}</span>
                       </div>
@@ -478,13 +483,13 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                       <div className="text-base font-black text-foreground">
                         {formatCurrency(Number(r.total_amount || 0), currency)}
                       </div>
-                      <div className="text-xs text-muted-foreground">{r.payment_method || '現金'}</div>
+                      <div className="text-xs text-muted-foreground">{formatPaymentLabel(r.payment_method)}</div>
                     </div>
                   </div>
 
                   <div className="flex items-center justify-between gap-2 pt-1">
                     <div className="text-xs text-muted-foreground truncate">
-                      {r.notes || '無備註'}
+                      {r.notes || tCommon('noNotes')}
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
@@ -497,7 +502,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                         }`}
                       >
                         <Paperclip className="h-3.5 w-3.5" />
-                        {Number(r.attachment_count || 0) > 0 ? r.attachment_count : '單據'}
+                        {Number(r.attachment_count || 0) > 0 ? r.attachment_count : tCommon('receipt')}
                       </button>
                       <button
                         type="button"
@@ -524,15 +529,15 @@ export default function ExpenseClient({ locale }: { locale: string }) {
               <table className="w-full text-left text-sm sm:text-[15px]">
               <thead className="bg-muted/40 text-xs sm:text-sm font-semibold text-muted-foreground uppercase border-b border-border">
                 <tr>
-                  <th className="py-3.5 px-4">費用日期</th>
-                  <th className="py-3.5 px-4">車輛</th>
-                  <th className="py-3.5 px-4">類別</th>
-                  <th className="py-3.5 px-4">費用項目</th>
-                  <th className="py-3.5 px-4">相關里程</th>
-                  <th className="py-3.5 px-4">金額</th>
-                  <th className="py-3.5 px-4">付款方式</th>
-                  <th className="py-3.5 px-4">備註</th>
-                  <th className="py-3.5 px-4 text-right">操作</th>
+                  <th className="py-3.5 px-4">{t('tableDate')}</th>
+                  <th className="py-3.5 px-4">{t('tableVehicle')}</th>
+                  <th className="py-3.5 px-4">{t('tableCategory')}</th>
+                  <th className="py-3.5 px-4">{t('tableTitle')}</th>
+                  <th className="py-3.5 px-4">{t('tableMileage')}</th>
+                  <th className="py-3.5 px-4">{t('tableAmount')}</th>
+                  <th className="py-3.5 px-4">{t('tablePayment')}</th>
+                  <th className="py-3.5 px-4">{t('tableNotes')}</th>
+                  <th className="py-3.5 px-4 text-right">{tCommon('actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -559,7 +564,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                           r.expense_category
                         )}`}
                       >
-                        {r.expense_category || '其他'}
+                        {formatCategoryLabel(r.expense_category)}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 font-bold text-foreground max-w-xs truncate">
@@ -579,7 +584,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                       {formatCurrency(Number(r.total_amount || 0), currency)}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap text-xs sm:text-sm text-muted-foreground">
-                      {r.payment_method || '現金'}
+                      {formatPaymentLabel(r.payment_method)}
                     </td>
                     <td className="py-3.5 px-4 text-xs sm:text-sm text-muted-foreground max-w-xs truncate">
                       {r.notes || '--'}
@@ -588,7 +593,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
-                          title="單據附件"
+                          title={tCommon('receipt')}
                           onClick={() => setAttachmentRecord(r)}
                           className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
                             Number(r.attachment_count || 0) > 0
@@ -601,7 +606,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                         </button>
                         <button
                           type="button"
-                          title="編輯紀錄"
+                          title={tCommon('edit')}
                           onClick={() => openEditModal(r)}
                           className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
                         >
@@ -609,7 +614,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                         </button>
                         <button
                           type="button"
-                          title="刪除紀錄"
+                          title={tCommon('delete')}
                           onClick={() => setDeletingRecord(r)}
                           className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
                         >
@@ -636,7 +641,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                   <Receipt className="h-5 w-5" />
                 </div>
                 <h3 className="font-bold text-lg text-foreground">
-                  {editingRecord ? '編輯費用項目' : '新增費用項目'}
+                  {editingRecord ? t('editModalTitle') : t('createModalTitle')}
                 </h3>
               </div>
               <button
@@ -657,7 +662,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
               {/* 選擇車輛 */}
               <div>
                 <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                  選擇愛車 *
+                  {t('selectVehicle')}
                 </label>
                 <select
                   value={newVehicleId}
@@ -678,11 +683,11 @@ export default function ExpenseClient({ locale }: { locale: string }) {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                    項目名稱 *
+                    {t('itemTitle')}
                   </label>
                   <input
                     type="text"
-                    placeholder="例: 年度汽車牌照稅"
+                    placeholder={t('itemTitlePlaceholder')}
                     value={newTitle}
                     onChange={(e) => setNewTitle(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm font-medium"
@@ -691,21 +696,16 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                    費用類別 *
+                    {t('categoryLabel')}
                   </label>
                   <select
                     value={newCategory}
                     onChange={(e) => setNewCategory(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm font-medium"
                   >
-                    <option value="其他">其他</option>
-                    <option value="美容洗車">美容洗車</option>
-                    <option value="停車費">停車費</option>
-                    <option value="過路通行費">過路通行費</option>
-                    <option value="保險規費">保險規費</option>
-                    <option value="稅金規費">稅金規費</option>
-                    <option value="改裝配件">改裝配件</option>
-                    <option value="違規罰單">違規罰單</option>
+                    {CATEGORY_IDS.filter((id) => id !== 'all').map((catId) => (
+                      <option key={catId} value={catId}>{t(`categories.${catId}` as any)}</option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -714,7 +714,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                    費用日期 *
+                    {t('expenseDate')}
                   </label>
                   <input
                     type="date"
@@ -726,7 +726,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                    時間
+                    {t('expenseTime')}
                   </label>
                   <input
                     type="time"
@@ -737,11 +737,11 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                    金額 (元) *
+                    {t('amountLabel', { symbol: currencySymbol })}
                   </label>
                   <input
                     type="number"
-                    placeholder="例: 7120"
+                    placeholder={t('amountPlaceholder')}
                     value={newAmount}
                     onChange={(e) => setNewAmount(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm font-bold text-primary"
@@ -754,11 +754,11 @@ export default function ExpenseClient({ locale }: { locale: string }) {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                    相關里程 (選填)
+                    {t('mileageLabel')}
                   </label>
                   <input
                     type="number"
-                    placeholder="當時里程 km"
+                    placeholder={t('mileagePlaceholder')}
                     value={newMileage}
                     onChange={(e) => setNewMileage(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm"
@@ -766,18 +766,18 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                    付款方式
+                    {t('paymentMethod')}
                   </label>
                   <select
                     value={newPaymentMethod}
                     onChange={(e) => setNewPaymentMethod(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm font-medium"
                   >
-                    <option value="現金">現金</option>
-                    <option value="信用卡">信用卡</option>
-                    <option value="銀行轉帳">銀行轉帳</option>
-                    <option value="行動支付">行動支付</option>
-                    <option value="其他">其他</option>
+                    <option value="現金">{t('paymentMethods.現金')}</option>
+                    <option value="信用卡">{t('paymentMethods.信用卡')}</option>
+                    <option value="銀行轉帳">{t('paymentMethods.銀行轉帳')}</option>
+                    <option value="行動支付">{t('paymentMethods.行動支付')}</option>
+                    <option value="其他">{t('paymentMethods.其他')}</option>
                   </select>
                 </div>
               </div>
@@ -785,11 +785,11 @@ export default function ExpenseClient({ locale }: { locale: string }) {
               {/* 備忘筆記 */}
               <div>
                 <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                  備註說明
+                  {t('notesLabel')}
                 </label>
                 <input
                   type="text"
-                  placeholder="備註資訊..."
+                  placeholder={t('notesPlaceholder')}
                   value={newNotes}
                   onChange={(e) => setNewNotes(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm"
@@ -808,8 +808,8 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                 <PendingFilesPicker
                   files={pendingFiles}
                   onChange={setPendingFiles}
-                  label="附加單據照片（選填，將自動壓縮上傳）"
-                  placeholder="點擊選取收據 / 單據圖片（可多選）"
+                  label={t('pendingPhotosLabel')}
+                  placeholder={t('pendingPhotosPlaceholder')}
                 />
               )}
 
@@ -819,14 +819,14 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                   onClick={() => setShowAddModal(false)}
                   className="px-4 py-2 rounded-xl border border-border text-sm font-semibold hover:bg-muted"
                 >
-                  取消
+                  {tCommon('cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 shadow-md shadow-primary/20"
                 >
-                  {submitting ? '儲存中...' : editingRecord ? '儲存修改' : '確認登記'}
+                  {submitting ? tCommon('saving') : editingRecord ? tCommon('saveChanges') : t('submitCreate')}
                 </button>
               </div>
             </form>
@@ -838,9 +838,13 @@ export default function ExpenseClient({ locale }: { locale: string }) {
       {deletingRecord && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl space-y-4">
-            <h3 className="text-lg font-bold text-foreground">確認刪除費用紀錄？</h3>
+            <h3 className="text-lg font-bold text-foreground">{t('deleteModalTitle')}</h3>
             <p className="text-sm text-muted-foreground">
-              即將刪除「<span className="font-bold text-foreground">{deletingRecord.title}</span>」（{deletingRecord.expense_date} / {formatCurrency(deletingRecord.total_amount, currency)}），刪除後無法復原。
+              {t('deleteModalBody', {
+                title: deletingRecord.title,
+                date: deletingRecord.expense_date,
+                amount: formatCurrency(deletingRecord.total_amount, currency),
+              })}
             </p>
             <div className="flex justify-end gap-2 pt-2">
               <button
@@ -848,7 +852,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                 onClick={() => setDeletingRecord(null)}
                 className="px-4 py-2 rounded-xl border border-border text-xs font-bold hover:bg-muted cursor-pointer"
               >
-                取消
+                {tCommon('cancel')}
               </button>
               <button
                 type="button"
@@ -856,7 +860,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
                 onClick={handleDeleteRecord}
                 className="px-4 py-2 rounded-xl bg-destructive text-destructive-foreground text-xs font-bold hover:bg-destructive/90 disabled:opacity-50 cursor-pointer"
               >
-                {deleting ? '刪除中...' : '確認刪除'}
+                {deleting ? tCommon('deleting') : tCommon('confirmDelete')}
               </button>
             </div>
           </div>
@@ -870,7 +874,7 @@ export default function ExpenseClient({ locale }: { locale: string }) {
           onClose={() => setAttachmentRecord(null)}
           type="expenses"
           recordId={attachmentRecord.record_id}
-          title={`${attachmentRecord.title} 單據`}
+          title={t('attachmentModalTitle', { title: attachmentRecord.title })}
           subtitle={`${attachmentRecord.plate_number} · ${attachmentRecord.expense_date} · ${formatCurrency(attachmentRecord.total_amount, currency)}`}
           onChanged={() => fetchRecords(selectedVehicleId, selectedCategory)}
         />

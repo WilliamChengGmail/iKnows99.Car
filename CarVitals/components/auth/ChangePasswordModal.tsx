@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Lock, X, Check, AlertCircle } from 'lucide-react';
 
 export default function ChangePasswordModal({
@@ -10,6 +11,8 @@ export default function ChangePasswordModal({
   isOpen: boolean;
   onClose: () => void;
 }) {
+  const t = useTranslations('auth.changePassword');
+  const tCommon = useTranslations('common');
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -24,12 +27,12 @@ export default function ChangePasswordModal({
     setError('');
 
     if (newPassword.length < 6) {
-      setError('新密碼長度至少需 6 碼');
+      setError(t('minLengthError'));
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setError('兩次輸入的新密碼不一致');
+      setError(t('mismatchError'));
       return;
     }
 
@@ -43,7 +46,7 @@ export default function ChangePasswordModal({
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '密碼修改失敗');
+      if (!res.ok) throw new Error(data.error || t('failedError'));
 
       setSuccess(true);
       setTimeout(() => {
@@ -69,8 +72,8 @@ export default function ChangePasswordModal({
               <Lock className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-foreground">修改個人登入密碼</h3>
-              <p className="text-xs text-muted-foreground">定期更換密碼以保護車籍與財務紀錄安全</p>
+              <h3 className="text-lg font-bold text-foreground">{t('title')}</h3>
+              <p className="text-xs text-muted-foreground">{t('subtitle')}</p>
             </div>
           </div>
           <button
@@ -93,43 +96,43 @@ export default function ChangePasswordModal({
             <div className="h-12 w-12 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center mx-auto">
               <Check className="h-6 w-6" />
             </div>
-            <p className="text-base font-bold text-foreground">密碼已成功更新！</p>
-            <p className="text-xs text-muted-foreground">下次登入請使用您的新密碼。</p>
+            <p className="text-base font-bold text-foreground">{t('successTitle')}</p>
+            <p className="text-xs text-muted-foreground">{t('successSubtitle')}</p>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1">
-              <label className="text-xs font-bold text-muted-foreground">目前舊密碼 *</label>
+              <label className="text-xs font-bold text-muted-foreground">{t('oldPassword')}</label>
               <input
                 type="password"
                 required
                 value={oldPassword}
                 onChange={(e) => setOldPassword(e.target.value)}
-                placeholder="請輸入目前的密碼"
+                placeholder={t('oldPasswordPlaceholder')}
                 className="w-full px-3.5 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-muted-foreground">設定新密碼 *</label>
+              <label className="text-xs font-bold text-muted-foreground">{t('newPassword')}</label>
               <input
                 type="password"
                 required
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="至少 6 碼"
+                placeholder={t('newPasswordPlaceholder')}
                 className="w-full px-3.5 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-muted-foreground">再次確認新密碼 *</label>
+              <label className="text-xs font-bold text-muted-foreground">{t('confirmPassword')}</label>
               <input
                 type="password"
                 required
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="請再次輸入新密碼"
+                placeholder={t('confirmPasswordPlaceholder')}
                 className="w-full px-3.5 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
@@ -140,14 +143,14 @@ export default function ChangePasswordModal({
                 onClick={onClose}
                 className="px-4 py-2 rounded-xl border border-border text-xs font-bold text-muted-foreground hover:bg-muted cursor-pointer"
               >
-                取消
+                {tCommon('cancel')}
               </button>
               <button
                 type="submit"
                 disabled={loading}
                 className="px-5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold shadow-md shadow-primary/20 transition-all cursor-pointer disabled:opacity-50"
               >
-                {loading ? '更新中...' : '確認更新密碼'}
+                {loading ? t('updating') : t('submit')}
               </button>
             </div>
           </form>

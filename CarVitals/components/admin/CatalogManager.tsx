@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import {
   Wrench,
   Package,
@@ -22,7 +23,11 @@ import {
   type PartCatalogItem,
 } from '@/lib/catalog-helpers';
 
+const KNOWN_CATALOG_CATEGORIES = new Set<string>([...SERVICE_CATEGORIES, ...PART_CATEGORIES]);
+
 export default function CatalogManager({ mode }: { mode: 'services' | 'parts' }) {
+  const t = useTranslations('admin.catalog');
+  const tCommon = useTranslations('common');
   const [services, setServices] = useState<ServiceCatalogItem[]>([]);
   const [parts, setParts] = useState<PartCatalogItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -63,11 +68,11 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
       setErrorMsg('');
       const res = await fetch('/api/admin/catalog');
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '載入目錄失敗');
+      if (!res.ok) throw new Error(data.error || t('loadError'));
       setServices(data.services || []);
       setParts(data.parts || []);
     } catch (err: any) {
-      setErrorMsg(err.message || '載入失敗');
+      setErrorMsg(err.message || tCommon('loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -93,8 +98,8 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
         body: JSON.stringify({ action: 'sync_from_history' }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '同步失敗');
-      setFeedback(data.message || '歷史紀錄同步完成');
+      if (!res.ok) throw new Error(data.error || t('syncError'));
+      setFeedback(data.message || t('syncSuccess'));
       await fetchCatalog();
     } catch (err: any) {
       setErrorMsg(err.message);
@@ -185,10 +190,10 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
         body: JSON.stringify(payload),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '儲存失敗');
+      if (!res.ok) throw new Error(data.error || tCommon('saveFailed'));
 
       setShowModal(false);
-      setFeedback(data.message || '儲存成功');
+      setFeedback(data.message || t('saveSuccess'));
       await fetchCatalog();
     } catch (err: any) {
       setModalError(err.message);
@@ -205,7 +210,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
         body: JSON.stringify({ kind, is_active: currentActive === 1 ? 0 : 1 }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '切換狀態失敗');
+      if (!res.ok) throw new Error(data.error || t('toggleError'));
       await fetchCatalog();
     } catch (err: any) {
       setErrorMsg(err.message);
@@ -221,9 +226,9 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
         { method: 'DELETE' }
       );
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '刪除失敗');
+      if (!res.ok) throw new Error(data.error || tCommon('deleteFailed'));
       setDeletingTarget(null);
-      setFeedback(`已移除「${deletingTarget.name}」`);
+      setFeedback(t('removedMessage', { name: deletingTarget.name }));
       await fetchCatalog();
     } catch (err: any) {
       setErrorMsg(err.message);
@@ -233,6 +238,10 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
   };
 
   const categories = mode === 'services' ? SERVICE_CATEGORIES : PART_CATEGORIES;
+  const formatCategoryLabel = (cat?: string | null) => {
+    if (!cat) return '';
+    return KNOWN_CATALOG_CATEGORIES.has(cat) ? t(`categories.${cat}` as any) : cat;
+  };
 
   const filteredServices = services.filter((s) => {
     if (selectedCategory !== 'all' && s.category !== selectedCategory) return false;
@@ -272,10 +281,10 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
           </div>
           <div>
             <h2 className="text-lg font-bold text-foreground">
-              {mode === 'services' ? '維修項目主檔管理' : '零件品項主檔管理'}
+              {mode === 'services' ? t('serviceTitle') : t('partTitle')}
             </h2>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              共 {totalCount} 筆項目（啟用中 {activeCount} 筆）· 啟用項目將即時提供於保養工單建單建議選單中
+              {t('statsDesc', { total: totalCount, active: activeCount })}
             </p>
           </div>
         </div>
@@ -284,7 +293,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
           <button
             type="button"
             onClick={fetchCatalog}
-            title="重新整理"
+            title={tCommon('refresh')}
             className="p-2.5 rounded-xl border border-border bg-background hover:bg-muted text-muted-foreground transition-colors cursor-pointer"
           >
             <RefreshCw className="h-4 w-4" />
@@ -296,7 +305,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-background hover:bg-muted text-foreground text-xs sm:text-sm font-bold transition-colors cursor-pointer disabled:opacity-50"
           >
             <DownloadCloud className="h-4 w-4 text-primary" />
-            {syncing ? '補匯中...' : '從歷史工單補匯'}
+            {syncing ? t('syncingBtn') : t('syncBtn')}
           </button>
           <button
             type="button"
@@ -304,7 +313,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs sm:text-sm font-bold shadow-md shadow-primary/20 transition-all cursor-pointer"
           >
             <Plus className="h-4 w-4" />
-            {mode === 'services' ? '新增維修項目' : '新增零件品項'}
+            {mode === 'services' ? t('addService') : t('addPart')}
           </button>
         </div>
       </div>
@@ -339,13 +348,13 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder={
-                  mode === 'services' ? '搜尋維修項目名稱、分類、說明...' : '搜尋零件名稱、規格、分類...'
+                  mode === 'services' ? t('searchServicePlaceholder') : t('searchPartPlaceholder')
                 }
                 className="w-full pl-9 pr-4 py-2 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
               />
             </div>
             <div className="text-xs sm:text-sm text-muted-foreground">
-              顯示 {mode === 'services' ? filteredServices.length : filteredParts.length} 筆結果
+              {tCommon('resultsCount', { count: mode === 'services' ? filteredServices.length : filteredParts.length })}
             </div>
           </div>
 
@@ -359,7 +368,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                   : 'bg-background text-muted-foreground border-border hover:bg-muted'
               }`}
             >
-              全部分類
+              {t('allCategories')}
             </button>
             {categories.map((cat) => (
               <button
@@ -372,18 +381,18 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                     : 'bg-background text-muted-foreground border-border hover:bg-muted'
                 }`}
               >
-                {cat}
+                {formatCategoryLabel(cat)}
               </button>
             ))}
           </div>
         </div>
 
         {loading ? (
-          <div className="p-12 text-center text-muted-foreground text-sm">正在載入目錄資料...</div>
+          <div className="p-12 text-center text-muted-foreground text-sm">{t('loading')}</div>
         ) : mode === 'services' ? (
           filteredServices.length === 0 ? (
             <div className="p-12 text-center text-muted-foreground text-sm">
-              查無符合條件的維修項目
+              {t('emptyServices')}
             </div>
           ) : (
             <>
@@ -396,9 +405,9 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                         <div className="text-base font-bold text-foreground">{s.service_name}</div>
                         <div className="flex items-center gap-2 mt-1">
                           <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-300 border border-blue-500/20">
-                            {s.category}
+                            {formatCategoryLabel(s.category)}
                           </span>
-                          <span className="text-xs text-muted-foreground">已使用 {s.usage_count || 0} 次</span>
+                          <span className="text-xs text-muted-foreground">{t('usageCount', { count: s.usage_count || 0 })}</span>
                         </div>
                       </div>
                       <button
@@ -410,7 +419,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                             : 'bg-muted text-muted-foreground border-border'
                         }`}
                       >
-                        {Number(s.is_active) === 1 ? '啟用中' : '已停用'}
+                        {Number(s.is_active) === 1 ? t('activeLabel') : t('disabledLabel')}
                       </button>
                     </div>
                     {s.default_notes && (
@@ -422,14 +431,14 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                         onClick={() => openEditServiceModal(s)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border text-xs font-semibold cursor-pointer"
                       >
-                        <Pencil className="h-3.5 w-3.5" /> 編輯
+                        <Pencil className="h-3.5 w-3.5" /> {tCommon('edit')}
                       </button>
                       <button
                         type="button"
                         onClick={() => setDeletingTarget({ id: s.id, kind: 'service', name: s.service_name })}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-destructive/30 text-destructive text-xs font-semibold cursor-pointer"
                       >
-                        <Trash2 className="h-3.5 w-3.5" /> 刪除
+                        <Trash2 className="h-3.5 w-3.5" /> {tCommon('delete')}
                       </button>
                     </div>
                   </div>
@@ -440,13 +449,13 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                 <table className="w-full text-left text-sm sm:text-[15px]">
                 <thead className="bg-muted/50 border-b border-border text-xs sm:text-sm uppercase text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-3.5 font-bold">排序</th>
-                    <th className="px-4 py-3.5 font-bold">維修項目名稱</th>
-                    <th className="px-4 py-3.5 font-bold">分類</th>
-                    <th className="px-4 py-3.5 font-bold">預設注意事項</th>
-                    <th className="px-4 py-3.5 font-bold text-center">歷史使用</th>
-                    <th className="px-4 py-3.5 font-bold text-center">啟用狀態</th>
-                    <th className="px-4 py-3.5 font-bold text-right">操作</th>
+                    <th className="px-4 py-3.5 font-bold">{t('colSort')}</th>
+                    <th className="px-4 py-3.5 font-bold">{t('colServiceName')}</th>
+                    <th className="px-4 py-3.5 font-bold">{t('colCategory')}</th>
+                    <th className="px-4 py-3.5 font-bold">{t('colDefaultNotes')}</th>
+                    <th className="px-4 py-3.5 font-bold text-center">{t('colUsage')}</th>
+                    <th className="px-4 py-3.5 font-bold text-center">{t('colActiveStatus')}</th>
+                    <th className="px-4 py-3.5 font-bold text-right">{tCommon('actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -458,14 +467,14 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                       <td className="px-4 py-3.5 font-bold text-foreground">{s.service_name}</td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-300 border border-blue-500/20">
-                          {s.category}
+                          {formatCategoryLabel(s.category)}
                         </span>
                       </td>
                       <td className="px-4 py-3.5 text-xs sm:text-sm text-muted-foreground max-w-xs truncate">
                         {s.default_notes || '--'}
                       </td>
                       <td className="px-4 py-3.5 text-center font-mono text-xs sm:text-sm text-muted-foreground">
-                        {s.usage_count || 0} 次
+                        {t('usageCell', { count: s.usage_count || 0 })}
                       </td>
                       <td className="px-4 py-3.5 text-center">
                         <button
@@ -479,11 +488,11 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                         >
                           {Number(s.is_active) === 1 ? (
                             <>
-                              <CheckCircle2 className="h-3.5 w-3.5" /> 啟用中
+                              <CheckCircle2 className="h-3.5 w-3.5" /> {t('activeLabel')}
                             </>
                           ) : (
                             <>
-                              <XCircle className="h-3.5 w-3.5" /> 已停用
+                              <XCircle className="h-3.5 w-3.5" /> {t('disabledLabel')}
                             </>
                           )}
                         </button>
@@ -492,7 +501,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
-                            title="編輯維修項目"
+                            title={tCommon('edit')}
                             onClick={() => openEditServiceModal(s)}
                             className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
                           >
@@ -500,7 +509,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                           </button>
                           <button
                             type="button"
-                            title="刪除維修項目"
+                            title={tCommon('delete')}
                             onClick={() =>
                               setDeletingTarget({ id: s.id, kind: 'service', name: s.service_name })
                             }
@@ -519,7 +528,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
           )
         ) : filteredParts.length === 0 ? (
           <div className="p-12 text-center text-muted-foreground text-sm">
-            查無符合條件的零件品項
+            {t('emptyParts')}
           </div>
         ) : (
           <>
@@ -532,9 +541,9 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                       <div className="text-base font-bold text-foreground">{p.part_name}</div>
                       <div className="flex flex-wrap items-center gap-2 mt-1">
                         <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-300 border border-amber-500/20">
-                          {p.category}
+                          {formatCategoryLabel(p.category)}
                         </span>
-                        <span className="text-xs text-muted-foreground">已使用 {p.usage_count || 0} 次</span>
+                        <span className="text-xs text-muted-foreground">{t('usageCount', { count: p.usage_count || 0 })}</span>
                       </div>
                     </div>
                     <button
@@ -546,23 +555,23 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                           : 'bg-muted text-muted-foreground border-border'
                       }`}
                     >
-                      {Number(p.is_active) === 1 ? '啟用中' : '已停用'}
+                      {Number(p.is_active) === 1 ? t('activeLabel') : t('disabledLabel')}
                     </button>
                   </div>
                   <div className="grid grid-cols-2 gap-1.5 text-xs bg-muted/25 rounded-xl p-2.5">
                     <div className="col-span-2 truncate text-muted-foreground">
-                      規格：<span className="text-foreground">{p.default_spec || '--'}</span>
+                      {t('specPrefix')}<span className="text-foreground">{p.default_spec || '--'}</span>
                     </div>
                     <div>
-                      壽命：<span className="text-foreground">{p.default_lifespan_date || '--'}</span>
+                      {t('lifespanPrefix')}<span className="text-foreground">{p.default_lifespan_date || '--'}</span>
                     </div>
                     <div>
-                      里程：<span className="font-mono text-foreground">{p.default_lifespan_mileage > 0 ? `${Number(p.default_lifespan_mileage).toLocaleString()} km` : '--'}</span>
+                      {t('mileagePrefix')}<span className="font-mono text-foreground">{p.default_lifespan_mileage > 0 ? `${Number(p.default_lifespan_mileage).toLocaleString()} km` : '--'}</span>
                     </div>
                   </div>
                   <div className="flex items-center justify-between pt-1">
                     <span className="text-xs font-mono font-bold text-emerald-500">
-                      {p.default_unit_price > 0 ? `參考單價 $${Number(p.default_unit_price).toLocaleString()}` : ''}
+                      {p.default_unit_price > 0 ? `${t('refPricePrefix')}${Number(p.default_unit_price).toLocaleString()}` : ''}
                     </span>
                     <div className="flex gap-2">
                       <button
@@ -570,14 +579,14 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                         onClick={() => openEditPartModal(p)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border text-xs font-semibold cursor-pointer"
                       >
-                        <Pencil className="h-3.5 w-3.5" /> 編輯
+                        <Pencil className="h-3.5 w-3.5" /> {tCommon('edit')}
                       </button>
                       <button
                         type="button"
                         onClick={() => setDeletingTarget({ id: p.id, kind: 'part', name: p.part_name })}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-destructive/30 text-destructive text-xs font-semibold cursor-pointer"
                       >
-                        <Trash2 className="h-3.5 w-3.5" /> 刪除
+                        <Trash2 className="h-3.5 w-3.5" /> {tCommon('delete')}
                       </button>
                     </div>
                   </div>
@@ -589,16 +598,16 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
               <table className="w-full text-left text-sm sm:text-[15px]">
               <thead className="bg-muted/50 border-b border-border text-xs sm:text-sm uppercase text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-3.5 font-bold">排序</th>
-                  <th className="px-4 py-3.5 font-bold">零件品項名稱</th>
-                  <th className="px-4 py-3.5 font-bold">分類</th>
-                  <th className="px-4 py-3.5 font-bold">預設規格</th>
-                  <th className="px-4 py-3.5 font-bold whitespace-nowrap">預設時間壽命</th>
-                  <th className="px-4 py-3.5 font-bold whitespace-nowrap">預設里程壽命</th>
-                  <th className="px-4 py-3.5 font-bold text-right whitespace-nowrap">參考單價</th>
-                  <th className="px-4 py-3.5 font-bold text-center whitespace-nowrap">歷史使用</th>
-                  <th className="px-4 py-3.5 font-bold text-center">狀態</th>
-                  <th className="px-4 py-3.5 font-bold text-right">操作</th>
+                  <th className="px-4 py-3.5 font-bold">{t('colSort')}</th>
+                  <th className="px-4 py-3.5 font-bold">{t('colPartName')}</th>
+                  <th className="px-4 py-3.5 font-bold">{t('colCategory')}</th>
+                  <th className="px-4 py-3.5 font-bold">{t('colDefaultSpec')}</th>
+                  <th className="px-4 py-3.5 font-bold whitespace-nowrap">{t('colLifespanDate')}</th>
+                  <th className="px-4 py-3.5 font-bold whitespace-nowrap">{t('colLifespanMileage')}</th>
+                  <th className="px-4 py-3.5 font-bold text-right whitespace-nowrap">{t('colRefPrice')}</th>
+                  <th className="px-4 py-3.5 font-bold text-center whitespace-nowrap">{t('colUsage')}</th>
+                  <th className="px-4 py-3.5 font-bold text-center">{t('colStatus')}</th>
+                  <th className="px-4 py-3.5 font-bold text-right">{tCommon('actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -610,7 +619,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                     <td className="px-4 py-3.5 font-bold text-foreground">{p.part_name}</td>
                     <td className="px-4 py-3.5 whitespace-nowrap">
                       <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-300 border border-amber-500/20">
-                        {p.category}
+                        {formatCategoryLabel(p.category)}
                       </span>
                     </td>
                     <td className="px-4 py-3.5 text-xs sm:text-sm text-muted-foreground max-w-[200px] truncate">
@@ -628,7 +637,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                       {p.default_unit_price > 0 ? `$${Number(p.default_unit_price).toLocaleString()}` : '--'}
                     </td>
                     <td className="px-4 py-3.5 whitespace-nowrap text-center font-mono text-xs sm:text-sm text-muted-foreground">
-                      {p.usage_count || 0} 次
+                      {t('usageCell', { count: p.usage_count || 0 })}
                     </td>
                     <td className="px-4 py-3.5 whitespace-nowrap text-center">
                       <button
@@ -642,11 +651,11 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                       >
                         {Number(p.is_active) === 1 ? (
                           <>
-                            <CheckCircle2 className="h-3.5 w-3.5" /> 啟用中
+                            <CheckCircle2 className="h-3.5 w-3.5" /> {t('activeLabel')}
                           </>
                         ) : (
                           <>
-                            <XCircle className="h-3.5 w-3.5" /> 已停用
+                            <XCircle className="h-3.5 w-3.5" /> {t('disabledLabel')}
                           </>
                         )}
                       </button>
@@ -655,7 +664,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
-                          title="編輯零件品項"
+                          title={tCommon('edit')}
                           onClick={() => openEditPartModal(p)}
                           className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
                         >
@@ -663,7 +672,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                         </button>
                         <button
                           type="button"
-                          title="刪除零件品項"
+                          title={tCommon('delete')}
                           onClick={() =>
                             setDeletingTarget({ id: p.id, kind: 'part', name: p.part_name })
                           }
@@ -690,11 +699,11 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
               <h3 className="text-lg font-bold text-foreground">
                 {mode === 'services'
                   ? editingService
-                    ? '編輯維修項目'
-                    : '新增維修項目'
+                    ? t('editServiceModal')
+                    : t('createServiceModal')
                   : editingPart
-                  ? '編輯零件品項'
-                  : '新增零件品項'}
+                  ? t('editPartModal')
+                  : t('createPartModal')}
               </h3>
               <button
                 type="button"
@@ -715,21 +724,21 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
             <form onSubmit={handleSave} className="space-y-4 text-sm">
               <div className="space-y-1">
                 <label className="text-xs font-bold text-muted-foreground">
-                  {mode === 'services' ? '維修項目名稱 *' : '零件品項名稱 *'}
+                  {mode === 'services' ? t('fieldServiceName') : t('fieldPartName')}
                 </label>
                 <input
                   type="text"
                   required
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
-                  placeholder={mode === 'services' ? '例如: 定期小保養 / 煞車系統檢修' : '例如: 機油 / 煞車來令片'}
+                  placeholder={mode === 'services' ? t('placeholderServiceName') : t('placeholderPartName')}
                   className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-muted-foreground">分類</label>
+                  <label className="text-xs font-bold text-muted-foreground">{t('fieldCategory')}</label>
                   <select
                     value={formCategory}
                     onChange={(e) => setFormCategory(e.target.value)}
@@ -737,14 +746,14 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                   >
                     {categories.map((cat) => (
                       <option key={cat} value={cat}>
-                        {cat}
+                        {formatCategoryLabel(cat)}
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-muted-foreground">排序權重 (越小越前面)</label>
+                  <label className="text-xs font-bold text-muted-foreground">{t('fieldSortOrder')}</label>
                   <input
                     type="number"
                     value={formSortOrder}
@@ -756,52 +765,52 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
 
               {mode === 'services' ? (
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-muted-foreground">預設注意事項 / 說明</label>
+                  <label className="text-xs font-bold text-muted-foreground">{t('fieldDefaultNotes')}</label>
                   <textarea
                     rows={3}
                     value={formNotesOrSpec}
                     onChange={(e) => setFormNotesOrSpec(e.target.value)}
-                    placeholder="選擇此項目時自動提示或帶入的備註說明（選填）"
+                    placeholder={t('placeholderDefaultNotes')}
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </div>
               ) : (
                 <>
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-muted-foreground">預設規格說明</label>
+                    <label className="text-xs font-bold text-muted-foreground">{t('fieldDefaultSpec')}</label>
                     <input
                       type="text"
                       value={formNotesOrSpec}
                       onChange={(e) => setFormNotesOrSpec(e.target.value)}
-                      placeholder="例如: 5W/20、DOT 4、原廠規格"
+                      placeholder={t('placeholderDefaultSpec')}
                       className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     />
                   </div>
 
                   <div className="grid grid-cols-3 gap-3">
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-muted-foreground">預設時間壽命</label>
+                      <label className="text-xs font-bold text-muted-foreground">{t('fieldDefaultLifespanDate')}</label>
                       <input
                         type="text"
                         value={formLifespanDate}
                         onChange={(e) => setFormLifespanDate(e.target.value)}
-                        placeholder="例: 6個月 / 1年"
+                        placeholder={t('placeholderDefaultLifespanDate')}
                         className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-muted-foreground">預設里程壽命 (km)</label>
+                      <label className="text-xs font-bold text-muted-foreground">{t('fieldDefaultLifespanMileage')}</label>
                       <input
                         type="number"
                         min="0"
                         value={formLifespanMileage}
                         onChange={(e) => setFormLifespanMileage(e.target.value)}
-                        placeholder="例: 10000"
+                        placeholder="10000"
                         className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground font-mono focus:outline-none focus:ring-2 focus:ring-primary"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-muted-foreground">參考單價</label>
+                      <label className="text-xs font-bold text-muted-foreground">{t('fieldRefUnitPrice')}</label>
                       <input
                         type="number"
                         step="any"
@@ -823,7 +832,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                   onChange={(e) => setFormActive(e.target.checked)}
                   className="rounded border-border text-primary focus:ring-primary"
                 />
-                啟用此項目（顯示於工單填寫建議選單中）
+                {t('enableCheckbox')}
               </label>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
@@ -832,14 +841,14 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                   onClick={() => setShowModal(false)}
                   className="px-4 py-2 rounded-xl border border-border text-xs sm:text-sm font-bold text-muted-foreground hover:bg-muted cursor-pointer"
                 >
-                  取消
+                  {tCommon('cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-xs sm:text-sm font-bold shadow-md cursor-pointer disabled:opacity-50"
                 >
-                  {submitting ? '儲存中...' : '確認儲存'}
+                  {submitting ? tCommon('saving') : t('submitSave')}
                 </button>
               </div>
             </form>
@@ -851,9 +860,9 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
       {deletingTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl space-y-4">
-            <h3 className="text-lg font-bold text-foreground">確認移除目錄項目？</h3>
+            <h3 className="text-lg font-bold text-foreground">{t('deleteConfirmTitle')}</h3>
             <p className="text-sm text-muted-foreground">
-              即將從選單目錄移除「<span className="font-bold text-foreground">{deletingTarget.name}</span>」，此動作不會刪除既有的歷史保養工單紀錄。
+              {t('deleteConfirmBody', { name: deletingTarget.name })}
             </p>
             <div className="flex justify-end gap-2 pt-2">
               <button
@@ -861,7 +870,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                 onClick={() => setDeletingTarget(null)}
                 className="px-4 py-2 rounded-xl border border-border text-xs sm:text-sm font-bold hover:bg-muted cursor-pointer"
               >
-                取消
+                {tCommon('cancel')}
               </button>
               <button
                 type="button"
@@ -869,7 +878,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                 onClick={handleDelete}
                 className="px-4 py-2 rounded-xl bg-destructive text-destructive-foreground text-xs sm:text-sm font-bold hover:bg-destructive/90 disabled:opacity-50 cursor-pointer"
               >
-                {deleting ? '刪除中...' : '確認刪除'}
+                {deleting ? tCommon('deleting') : t('deleteConfirmBtn')}
               </button>
             </div>
           </div>

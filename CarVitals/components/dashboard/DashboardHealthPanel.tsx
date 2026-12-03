@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { Car, Wrench, AlertTriangle, CheckCircle, ShieldAlert, Clock, Gauge } from 'lucide-react';
 import type { ComponentHealth } from '@/lib/health';
 import { usePreferences } from '@/components/PreferencesProvider';
@@ -13,6 +14,7 @@ export default function DashboardHealthPanel({
 }: {
   locale: string;
 }) {
+  const t = useTranslations('dashboard');
   const searchParams = useSearchParams();
   const initialVehicleId = searchParams.get('vehicleId') || '';
   const { preferences } = usePreferences();
@@ -71,8 +73,32 @@ export default function DashboardHealthPanel({
     return true;
   });
 
+  const getLocalizedStatusText = (c: ComponentHealth) => t(`health.status.${c.status}`);
+  const getLocalizedSuggestedAction = (c: ComponentHealth) => {
+    if (c.status === 'good') return t('health.action.good');
+    const isKmExpired = c.remainingKm !== null && c.remainingKm <= 0;
+    const isDaysExpired = c.remainingDays !== null && c.remainingDays <= 0;
+    if (c.status === 'danger') {
+      if (isKmExpired && isDaysExpired) return t('health.action.dangerBoth');
+      if (isKmExpired) {
+        return t('health.action.dangerDistance', {
+          distance: convertDistance(Math.abs(c.remainingKm || 0), distUnit).toLocaleString(),
+          unit: distLabel,
+        });
+      }
+      return t('health.action.dangerDays', { days: Math.abs(c.remainingDays || 0) });
+    }
+    if (c.remainingKm !== null && c.remainingKm <= (preferences.alertMileageThreshold || 1000)) {
+      return t('health.action.warningDistance', {
+        distance: convertDistance(Math.max(0, c.remainingKm), distUnit).toLocaleString(),
+        unit: distLabel,
+      });
+    }
+    return t('health.action.warningDays', { days: Math.max(0, c.remainingDays || 0) });
+  };
+
   if (loading && vehicles.length === 0) {
-    return <div className="p-8 text-center text-muted-foreground text-sm">正在計算各車輛零件即時壽命與健康狀態...</div>;
+    return <div className="p-8 text-center text-muted-foreground text-sm">{t('health.calculating')}</div>;
   }
 
   if (vehicles.length === 0) {
@@ -112,63 +138,63 @@ export default function DashboardHealthPanel({
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           {/* 健康總分 */}
           <div className="p-6 rounded-3xl border border-border bg-card shadow-sm flex flex-col justify-between">
-            <span className="text-xs sm:text-sm font-bold text-muted-foreground uppercase tracking-wider">零件綜合健康度</span>
+            <span className="text-xs sm:text-sm font-bold text-muted-foreground uppercase tracking-wider">{t('health.overallScore')}</span>
             <div className="flex items-baseline gap-2 my-2">
               <span className={`text-4xl font-black ${
                 summary.overallScore >= 80 ? 'text-emerald-500' : summary.overallScore >= 60 ? 'text-amber-500' : 'text-destructive'
               }`}>
                 {summary.overallScore}
               </span>
-              <span className="text-sm font-bold text-muted-foreground">/ 100 分</span>
+              <span className="text-sm font-bold text-muted-foreground">{t('health.scoreOutOf')}</span>
             </div>
             <div className="flex items-center gap-1.5 text-sm font-semibold">
               {summary.overallScore >= 80 ? (
-                <span className="text-emerald-500 flex items-center gap-1.5"><CheckCircle className="h-4 w-4" /> 運轉狀態良好</span>
+                <span className="text-emerald-500 flex items-center gap-1.5"><CheckCircle className="h-4 w-4" /> {t('health.stateGood')}</span>
               ) : summary.overallScore >= 60 ? (
-                <span className="text-amber-500 flex items-center gap-1.5"><AlertTriangle className="h-4 w-4" /> 需留意預警保養</span>
+                <span className="text-amber-500 flex items-center gap-1.5"><AlertTriangle className="h-4 w-4" /> {t('health.stateWarning')}</span>
               ) : (
-                <span className="text-destructive flex items-center gap-1.5"><ShieldAlert className="h-4 w-4" /> 存在已逾期項目</span>
+                <span className="text-destructive flex items-center gap-1.5"><ShieldAlert className="h-4 w-4" /> {t('health.stateDanger')}</span>
               )}
             </div>
           </div>
 
           {/* 目前累積行駛里程 */}
           <div className="p-6 rounded-3xl border border-border bg-card shadow-sm flex flex-col justify-between">
-            <span className="text-xs sm:text-sm font-bold text-muted-foreground uppercase tracking-wider">目前累計里程</span>
+            <span className="text-xs sm:text-sm font-bold text-muted-foreground uppercase tracking-wider">{t('health.accumulatedMileage')}</span>
             <div className="my-2">
               <span className="text-2xl sm:text-3xl font-black font-mono text-foreground">
                 {convertDistance(Number(selectedVehicle.current_mileage || 0), distUnit).toLocaleString()}
               </span>
               <span className="text-sm text-muted-foreground ml-1.5">{distLabel}</span>
             </div>
-            <p className="text-xs sm:text-sm text-muted-foreground">作為零件消耗計算基準</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">{t('health.mileageBaselineDesc')}</p>
           </div>
 
           {/* 警示零件統計 */}
           <div className="p-6 rounded-3xl border border-border bg-card shadow-sm flex flex-col justify-between">
-            <span className="text-xs sm:text-sm font-bold text-muted-foreground uppercase tracking-wider">即將到期 / 已逾期</span>
+            <span className="text-xs sm:text-sm font-bold text-muted-foreground uppercase tracking-wider">{t('health.dueAndOverdue')}</span>
             <div className="flex items-center gap-3 my-2">
               <div className="flex items-center gap-1.5">
                 <span className="text-3xl font-black text-destructive">{summary.dangerCount}</span>
-                <span className="text-sm text-muted-foreground">逾期</span>
+                <span className="text-sm text-muted-foreground">{t('health.overdueShort')}</span>
               </div>
               <div className="h-6 w-px bg-border" />
               <div className="flex items-center gap-1.5">
                 <span className="text-3xl font-black text-amber-500">{summary.warningCount}</span>
-                <span className="text-sm text-muted-foreground">預警</span>
+                <span className="text-sm text-muted-foreground">{t('health.warningShort')}</span>
               </div>
             </div>
-            <p className="text-xs sm:text-sm text-muted-foreground">建議安排進廠更換檢查</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">{t('health.suggestService')}</p>
           </div>
 
           {/* 正常零件統計 */}
           <div className="p-6 rounded-3xl border border-border bg-card shadow-sm flex flex-col justify-between">
-            <span className="text-xs sm:text-sm font-bold text-muted-foreground uppercase tracking-wider">狀況良好耗材</span>
+            <span className="text-xs sm:text-sm font-bold text-muted-foreground uppercase tracking-wider">{t('health.goodComponents')}</span>
             <div className="my-2">
               <span className="text-3xl font-black text-emerald-500">{summary.goodCount}</span>
-              <span className="text-sm text-muted-foreground ml-1.5">項耗材</span>
+              <span className="text-sm text-muted-foreground ml-1.5">{t('health.componentsUnit')}</span>
             </div>
-            <p className="text-xs sm:text-sm text-muted-foreground">正常壽命額度內行駛</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">{t('health.withinLifespan')}</p>
           </div>
         </div>
       )}
@@ -182,10 +208,10 @@ export default function DashboardHealthPanel({
           <div>
             <h3 className="text-lg sm:text-xl font-black text-foreground flex items-center gap-2">
               <Wrench className="h-5 w-5 text-primary" />
-              愛車關鍵零件壽命即時監控
+              {t('health.monitorTitle')}
             </h3>
             <p className="text-sm text-muted-foreground mt-1">
-              依據您歷次維修工單之更換時間、更換里程與目前行駛里程雙維度即時計算
+              {t('health.monitorDesc')}
             </p>
           </div>
 
@@ -197,7 +223,7 @@ export default function DashboardHealthPanel({
                 filter === 'all' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              全部 ({components.length})
+              {t('health.filterAll', { count: components.length })}
             </button>
             <button
               onClick={() => setFilter('alert')}
@@ -205,7 +231,7 @@ export default function DashboardHealthPanel({
                 filter === 'alert' ? 'bg-card text-amber-500 shadow-sm' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              需注意 ({summary.dangerCount + summary.warningCount})
+              {t('health.filterAlert', { count: summary.dangerCount + summary.warningCount })}
             </button>
             <button
               onClick={() => setFilter('good')}
@@ -213,7 +239,7 @@ export default function DashboardHealthPanel({
                 filter === 'good' ? 'bg-card text-emerald-500 shadow-sm' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              良好 ({summary.goodCount})
+              {t('health.filterGood', { count: summary.goodCount })}
             </button>
           </div>
         </div>
@@ -221,8 +247,8 @@ export default function DashboardHealthPanel({
         {filteredComponents.length === 0 ? (
           <div className="p-12 text-center text-muted-foreground text-sm">
             {components.length === 0
-              ? '此車輛尚無零件維修細項紀錄，建立維修保養工單後將自動在此啟動即時壽命追蹤！'
-              : '此篩選分類下查無耗材項目。'}
+              ? t('health.emptyNoItems')
+              : t('health.emptyFiltered')}
           </div>
         ) : (
           <div className="divide-y divide-border">
@@ -244,7 +270,7 @@ export default function DashboardHealthPanel({
                         <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground mt-0.5">
                           {c.lastReplacedDate && (
                             <span className="flex items-center gap-1">
-                              <Clock className="h-3.5 w-3.5" /> 上次更換: {c.lastReplacedDate.split(' ')[0]}
+                              <Clock className="h-3.5 w-3.5" /> {t('health.lastReplaced')}{c.lastReplacedDate.split(' ')[0]}
                             </span>
                           )}
                           {c.lastReplacedMileage > 0 && (
@@ -265,7 +291,7 @@ export default function DashboardHealthPanel({
                             ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
                             : 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
                         }`}>
-                          {c.statusText}
+                          {getLocalizedStatusText(c)}
                         </span>
                       </div>
                     </div>
@@ -274,18 +300,18 @@ export default function DashboardHealthPanel({
                   {/* 壽命消耗進度條 */}
                   <div className="space-y-2">
                     <div className="flex justify-between text-sm font-medium text-muted-foreground">
-                      <span>已消耗: <strong className="text-foreground">{c.percentageUsed}%</strong></span>
+                      <span>{t('health.usedRatio')}<strong className="text-foreground">{c.percentageUsed}%</strong></span>
                       <span className="font-mono">
                         {c.remainingKm !== null && (
                           c.remainingKm <= 0
-                            ? <span className="text-destructive font-bold">已逾期 {convertDistance(Math.abs(c.remainingKm), distUnit).toLocaleString()} {distLabel}</span>
-                            : <span>剩餘 {convertDistance(c.remainingKm, distUnit).toLocaleString()} {distLabel}</span>
+                            ? <span className="text-destructive font-bold">{t('health.overdueDistance', { distance: convertDistance(Math.abs(c.remainingKm), distUnit).toLocaleString(), unit: distLabel })}</span>
+                            : <span>{t('health.remainingDistance', { distance: convertDistance(c.remainingKm, distUnit).toLocaleString(), unit: distLabel })}</span>
                         )}
                         {c.remainingDays !== null && (
                           <span className="ml-2">
                             {c.remainingDays <= 0
-                              ? <span className="text-destructive font-bold">已逾期 {Math.abs(c.remainingDays)} 天</span>
-                              : <span>/ 剩餘 {c.remainingDays} 天</span>}
+                              ? <span className="text-destructive font-bold">{t('health.overdueDays', { days: Math.abs(c.remainingDays) })}</span>
+                              : <span>{t('health.remainingDays', { days: c.remainingDays })}</span>}
                           </span>
                         )}
                       </span>
@@ -307,7 +333,7 @@ export default function DashboardHealthPanel({
                       isDanger ? 'text-destructive' : 'text-amber-500'
                     }`}>
                       <AlertTriangle className="h-4 w-4 shrink-0" />
-                      {c.suggestedAction}
+                      {getLocalizedSuggestedAction(c)}
                     </p>
                   )}
                 </div>

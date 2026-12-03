@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { compressImageFile, formatFileSize } from '@/lib/image-compress';
 import type { AttachmentType } from '@/lib/attachment-helpers';
-import { UPLOAD_RESTRICTION_MESSAGE } from '@/lib/membership';
+import { useTranslations } from 'next-intl';
 import { usePreferences } from '@/components/PreferencesProvider';
 import UploadPermissionNotice from './UploadPermissionNotice';
 
@@ -38,6 +38,9 @@ export default function AttachmentManager({
   recordId: string;
   onChanged?: () => void;
 }) {
+  const t = useTranslations('attachments');
+  const tCommon = useTranslations('common');
+  const tMembership = useTranslations('membership');
   const { canUpload, loaded } = usePreferences();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
@@ -60,7 +63,7 @@ export default function AttachmentManager({
         setAttachments(data.attachments || []);
       }
     } catch (e: any) {
-      setError(e.message || '讀取單據失敗');
+      setError(e.message || t('loadError'));
     } finally {
       setLoading(false);
     }
@@ -75,7 +78,7 @@ export default function AttachmentManager({
   const handleFilesSelected = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     if (!canUpload) {
-      setError(UPLOAD_RESTRICTION_MESSAGE);
+      setError(tMembership('uploadRestrictionFallback'));
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
@@ -99,13 +102,13 @@ export default function AttachmentManager({
         });
         const data = await res.json();
         if (!res.ok) {
-          throw new Error(data.error || `上傳「${file.name}」失敗`);
+          throw new Error(data.error || t('uploadItemError', { name: file.name }));
         }
       }
       await fetchAttachments();
       if (onChanged) onChanged();
     } catch (err: any) {
-      setError(err.message || '單據上傳失敗');
+      setError(err.message || t('uploadError'));
     } finally {
       setUploading(false);
       if (fileInputRef.current) {
@@ -124,7 +127,7 @@ export default function AttachmentManager({
       );
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || '刪除失敗');
+        throw new Error(data.error || tCommon('deleteFailed'));
       }
       setConfirmDeleteId(null);
       if (previewItem?.attachment_id === attachmentId) {
@@ -133,7 +136,7 @@ export default function AttachmentManager({
       await fetchAttachments();
       if (onChanged) onChanged();
     } catch (err: any) {
-      setError(err.message || '刪除單據失敗');
+      setError(err.message || t('deleteError'));
     } finally {
       setDeletingId(null);
     }
@@ -144,7 +147,7 @@ export default function AttachmentManager({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <h4 className="text-base font-bold text-foreground flex items-center gap-2">
           <ImageIcon className="h-4 w-4 text-primary" />
-          單據與照片附件 ({attachments.length} 張)
+          {t('headerCount', { count: attachments.length })}
         </h4>
 
         <div className="flex items-center gap-2">
@@ -167,12 +170,12 @@ export default function AttachmentManager({
                 {uploading ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    壓縮並上傳中...
+                    {t('compressing')}
                   </>
                 ) : (
                   <>
                     <Camera className="h-3.5 w-3.5" />
-                    拍照 / 上傳單據照片
+                    {t('uploadButton')}
                   </>
                 )}
               </button>
@@ -180,7 +183,7 @@ export default function AttachmentManager({
           ) : (
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-300 text-xs font-bold border border-amber-500/30">
               <Lock className="h-3.5 w-3.5" />
-              上傳功能已鎖定（需高級會員）
+              {tMembership('uploadLockedBadge')}
             </span>
           )}
         </div>
@@ -197,7 +200,7 @@ export default function AttachmentManager({
 
       {/* 拖曳/點擊上傳提示區（尚無照片時） */}
       {loading ? (
-        <div className="py-6 text-center text-xs text-muted-foreground">正在載入單據附件...</div>
+        <div className="py-6 text-center text-xs text-muted-foreground">{t('loading')}</div>
       ) : attachments.length === 0 ? (
         canUpload ? (
           <button
@@ -207,14 +210,14 @@ export default function AttachmentManager({
             className="w-full py-6 px-4 rounded-2xl border-2 border-dashed border-border hover:border-primary/50 hover:bg-muted/30 transition-all flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer"
           >
             <Upload className="h-6 w-6 text-muted-foreground/60" />
-            <span className="text-sm font-semibold text-foreground">點擊選擇工單、發票或收據照片</span>
+            <span className="text-sm font-semibold text-foreground">{t('emptyTitle')}</span>
             <span className="text-xs text-muted-foreground">
-              支援 JPG / PNG / WebP（自動最佳化壓縮，支援多張選取）
+              {t('emptySubtitle')}
             </span>
           </button>
         ) : (
           <div className="w-full py-5 px-4 rounded-2xl border border-dashed border-border bg-muted/20 text-center text-xs sm:text-sm text-muted-foreground">
-            此紀錄目前尚無單據附件圖片。
+            {t('emptyNoPermission')}
           </div>
         )
       ) : (
@@ -230,7 +233,7 @@ export default function AttachmentManager({
               >
                 <img
                   src={item.file_url}
-                  alt={item.file_name || '單據照片'}
+                  alt={item.file_name || t('photoAlt')}
                   className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/35 transition-colors flex items-center justify-center">
@@ -241,7 +244,7 @@ export default function AttachmentManager({
               <div className="p-2.5 flex items-center justify-between gap-1.5 text-xs bg-card">
                 <div className="truncate">
                   <div className="font-semibold text-foreground truncate">
-                    {item.file_name || '單據照片'}
+                    {item.file_name || t('photoAlt')}
                   </div>
                   {item.file_size ? (
                     <div className="text-[11px] text-muted-foreground">
@@ -258,20 +261,20 @@ export default function AttachmentManager({
                       onClick={() => handleDelete(item.attachment_id)}
                       className="px-2 py-0.5 rounded bg-destructive text-destructive-foreground text-[10px] font-bold cursor-pointer"
                     >
-                      {deletingId === item.attachment_id ? '...' : '確認'}
+                      {deletingId === item.attachment_id ? '...' : tCommon('confirm')}
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteId(null)}
                       className="px-1.5 py-0.5 rounded bg-muted text-muted-foreground text-[10px] cursor-pointer"
                     >
-                      取消
+                      {tCommon('cancel')}
                     </button>
                   </div>
                 ) : (
                   <button
                     type="button"
-                    title="刪除附件"
+                    title={t('deleteTooltip')}
                     onClick={() => setConfirmDeleteId(item.attachment_id)}
                     className="p-1 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors shrink-0 cursor-pointer"
                   >
@@ -297,7 +300,7 @@ export default function AttachmentManager({
             <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-card">
               <div className="truncate pr-4">
                 <span className="text-sm font-bold text-foreground">
-                  {previewItem.file_name || '單據放大檢視'}
+                  {previewItem.file_name || t('previewFallback')}
                 </span>
                 {previewItem.file_size ? (
                   <span className="ml-2 text-xs text-muted-foreground">
@@ -312,7 +315,7 @@ export default function AttachmentManager({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-bold hover:bg-primary/90"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  下載
+                  {t('download')}
                 </a>
                 <button
                   type="button"
@@ -327,7 +330,7 @@ export default function AttachmentManager({
             <div className="flex-1 overflow-auto bg-black/90 flex items-center justify-center p-4">
               <img
                 src={previewItem.file_url}
-                alt={previewItem.file_name || '單據照片'}
+                alt={previewItem.file_name || t('photoAlt')}
                 className="max-w-full max-h-[75vh] object-contain rounded-lg"
               />
             </div>

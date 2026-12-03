@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { ShieldAlert, Lock, ArrowRight, AlertCircle, Check } from 'lucide-react';
 
 export default function ForceChangePasswordModal({
@@ -10,6 +11,7 @@ export default function ForceChangePasswordModal({
   isOpen: boolean;
   onPasswordChanged: () => void;
 }) {
+  const t = useTranslations('auth.forceChangePassword');
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -24,12 +26,12 @@ export default function ForceChangePasswordModal({
     setError('');
 
     if (newPassword.length < 6) {
-      setError('新密碼長度至少需 6 碼');
+      setError(t('minLengthError'));
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setError('兩次輸入的新密碼不一致');
+      setError(t('mismatchError'));
       return;
     }
 
@@ -43,7 +45,7 @@ export default function ForceChangePasswordModal({
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '密碼更新失敗');
+      if (!res.ok) throw new Error(data.error || t('failedError'));
 
       setSuccess(true);
       setTimeout(() => {
@@ -63,9 +65,9 @@ export default function ForceChangePasswordModal({
           <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-destructive/10 text-destructive mb-1 shadow-sm">
             <ShieldAlert className="h-7 w-7" />
           </div>
-          <h2 className="text-xl font-black text-foreground">必須強制更新登入密碼</h2>
+          <h2 className="text-xl font-black text-foreground">{t('title')}</h2>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            您的密碼已被系統管理員重置。為確保您的帳戶與車籍資料安全，首次登入必須設定一組全新的自訂密碼方可進入系統。
+            {t('description')}
           </p>
         </div>
 
@@ -79,14 +81,14 @@ export default function ForceChangePasswordModal({
         {success ? (
           <div className="p-6 text-center space-y-2 bg-emerald-500/10 rounded-2xl border border-emerald-500/20">
             <Check className="h-8 w-8 text-emerald-500 mx-auto" />
-            <h3 className="text-base font-bold text-foreground">密碼更新成功！</h3>
-            <p className="text-xs text-muted-foreground">系統正在為您解鎖並進入儀表板...</p>
+            <h3 className="text-base font-bold text-foreground">{t('successTitle')}</h3>
+            <p className="text-xs text-muted-foreground">{t('successSubtitle')}</p>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1">
               <label className="text-xs font-bold text-muted-foreground">
-                目前臨時密碼 *
+                {t('tempPassword')}
               </label>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
@@ -95,7 +97,7 @@ export default function ForceChangePasswordModal({
                   required
                   value={oldPassword}
                   onChange={(e) => setOldPassword(e.target.value)}
-                  placeholder="請輸入管理員提供的臨時密碼"
+                  placeholder={t('tempPasswordPlaceholder')}
                   className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary font-mono"
                 />
               </div>
@@ -103,7 +105,7 @@ export default function ForceChangePasswordModal({
 
             <div className="space-y-1">
               <label className="text-xs font-bold text-muted-foreground">
-                設定您的新密碼 *
+                {t('newPassword')}
               </label>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
@@ -112,7 +114,7 @@ export default function ForceChangePasswordModal({
                   required
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="至少 6 碼新密碼"
+                  placeholder={t('newPasswordPlaceholder')}
                   className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary font-mono"
                 />
               </div>
@@ -120,7 +122,7 @@ export default function ForceChangePasswordModal({
 
             <div className="space-y-1">
               <label className="text-xs font-bold text-muted-foreground">
-                再次確認新密碼 *
+                {t('confirmPassword')}
               </label>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
@@ -129,7 +131,7 @@ export default function ForceChangePasswordModal({
                   required
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="再次輸入新密碼"
+                  placeholder={t('confirmPasswordPlaceholder')}
                   className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary font-mono"
                 />
               </div>
@@ -141,10 +143,10 @@ export default function ForceChangePasswordModal({
               className="w-full mt-2 py-3 px-4 rounded-xl bg-destructive hover:bg-destructive/90 text-destructive-foreground font-bold text-sm shadow-md shadow-destructive/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {loading ? (
-                '更新中...'
+                t('updating')
               ) : (
                 <>
-                  設定新密碼並解鎖進入系統 <ArrowRight className="h-4 w-4" />
+                  {t('submit')} <ArrowRight className="h-4 w-4" />
                 </>
               )}
             </button>

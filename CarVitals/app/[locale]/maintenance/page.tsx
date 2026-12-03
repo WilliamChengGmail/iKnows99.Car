@@ -1,19 +1,19 @@
 import { Suspense } from 'react';
-import { setRequestLocale } from 'next-intl/server';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 import MaintenanceClient from '@/components/maintenance/MaintenanceClient';
 
 export const dynamic = 'force-dynamic';
 
-export default function MaintenancePage({
+export default async function MaintenancePage({
   params: { locale }
 }: {
   params: { locale: string };
 }) {
   setRequestLocale(locale);
+  const t = await getTranslations('maintenance');
   return (
-    <Suspense fallback={<div className="p-12 text-center text-muted-foreground text-sm">載入保養工單頁面中...</div>}>
+    <Suspense fallback={<div className="p-12 text-center text-muted-foreground text-sm">{t('pageLoading')}</div>}>
       <MaintenanceClient locale={locale} />
     </Suspense>
   );
 }
-

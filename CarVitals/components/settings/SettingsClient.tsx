@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
 import { usePreferences } from '@/components/PreferencesProvider';
 import { UserPreferences } from '@/lib/preferences';
@@ -48,15 +49,18 @@ interface Preferences {
 }
 
 const ACCENT_COLORS = [
-  { id: 'blue', label: '經典科技藍', color: '#3b82f6', bgClass: 'bg-blue-500' },
-  { id: 'emerald', label: '翡翠能源綠', color: '#10b981', bgClass: 'bg-emerald-500' },
-  { id: 'violet', label: '尊爵極光紫', color: '#8b5cf6', bgClass: 'bg-purple-500' },
-  { id: 'amber', label: '跑車琥珀金', color: '#f59e0b', bgClass: 'bg-amber-500' },
-  { id: 'rose', label: '競技烈焰紅', color: '#f43f5e', bgClass: 'bg-rose-500' },
-  { id: 'cyan', label: '未來蔚青藍', color: '#06b6d4', bgClass: 'bg-cyan-500' },
+  { id: 'blue', color: '#3b82f6', bgClass: 'bg-blue-500' },
+  { id: 'emerald', color: '#10b981', bgClass: 'bg-emerald-500' },
+  { id: 'violet', color: '#8b5cf6', bgClass: 'bg-purple-500' },
+  { id: 'amber', color: '#f59e0b', bgClass: 'bg-amber-500' },
+  { id: 'rose', color: '#f43f5e', bgClass: 'bg-rose-500' },
+  { id: 'cyan', color: '#06b6d4', bgClass: 'bg-cyan-500' },
 ];
 
 export default function SettingsClient({ currentLocale }: { currentLocale: string }) {
+  const t = useTranslations('settings');
+  const tCommon = useTranslations('common');
+  const tMembership = useTranslations('membership');
   const router = useRouter();
   const { setTheme } = useTheme();
   const { applyPreferences, account } = usePreferences();
@@ -147,20 +151,21 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || '儲存失敗');
+        throw new Error(data.error || tCommon('saveFailed'));
       }
 
       const savedPrefs = data.preferences || prefs;
       setPrefs(savedPrefs);
       applyPreferences(savedPrefs);
-      setSuccessMsg('個人環境偏好設定已成功更新並永久生效！');
+      setSuccessMsg(t('saveSuccess'));
 
-      // 若語言變更，跳轉至對應 locale 路由
+      // 若語言變更，同步 Cookie 並跳轉至對應 locale 路由
       if (prefs.locale !== currentLocale) {
+        document.cookie = `NEXT_LOCALE=${prefs.locale}; path=/; max-age=31536000; SameSite=Lax`;
         setTimeout(() => {
           router.push(`/${prefs.locale}/settings`);
           router.refresh();
-        }, 800);
+        }, 600);
       }
     } catch (err: any) {
       setErrorMsg(err.message);
@@ -173,7 +178,7 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
     return (
       <div className="p-16 text-center text-muted-foreground flex flex-col items-center justify-center gap-3">
         <div className="h-7 w-7 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-        <span>正在載入個人偏好設定...</span>
+        <span>{t('loading')}</span>
       </div>
     );
   }
@@ -185,10 +190,10 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
         <div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground flex items-center gap-2.5">
             <Settings className="h-7 w-7 text-primary" />
-            個人環境偏好與模組參數設定
+            {t('title')}
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            自由自訂您的色彩主題、多語系、度量衡計量單位及後續陸續擴充之功能模組參數
+            {t('subtitle')}
           </p>
         </div>
         <button
@@ -197,7 +202,7 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
           className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-bold shadow-lg shadow-primary/25 hover:bg-primary/90 transition-all active:scale-95 disabled:opacity-50"
         >
           <Save className="h-4 w-4" />
-          {saving ? '儲存中...' : '儲存變更'}
+          {saving ? tCommon('saving') : t('saveButton')}
         </button>
       </div>
 
@@ -226,12 +231,14 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base sm:text-lg font-bold text-foreground">目前帳號群組等級</h2>
+                    <h2 className="text-base sm:text-lg font-bold text-foreground">{t('tierSectionTitle')}</h2>
                     <span className={`px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold border ${tierInfo.badgeClass}`}>
-                      {tierInfo.badgeText}
+                      {tMembership(`tiers.${tierInfo.id}.badgeText`)}
                     </span>
                   </div>
-                  <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">{tierInfo.description}</p>
+                  <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+                    {tMembership(`tiers.${tierInfo.id}.description`)}
+                  </p>
                 </div>
               </div>
 
@@ -244,11 +251,11 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
               >
                 {tierInfo.canUploadAttachments ? (
                   <>
-                    <ImageIcon className="h-4 w-4" /> 已開通單據圖片上傳
+                    <ImageIcon className="h-4 w-4" /> {tMembership('uploadUnlockedBadge')}
                   </>
                 ) : (
                   <>
-                    <Lock className="h-4 w-4" /> 未開通圖片上傳（請洽管理員升級）
+                    <Lock className="h-4 w-4" /> {tMembership('uploadNotEnabledBadge')}
                   </>
                 )}
               </div>
@@ -260,19 +267,19 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
         <section className="p-6 rounded-2xl bg-card border border-border shadow-sm space-y-5">
           <div className="flex items-center gap-2.5 border-b border-border pb-3">
             <Palette className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-bold text-foreground">外觀與色彩主題 (Appearance & Theme)</h2>
+            <h2 className="text-lg font-bold text-foreground">{t('appearanceTitle')}</h2>
           </div>
 
           {/* 主題模式 */}
           <div>
             <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2.5">
-              顯示模式
+              {t('displayMode')}
             </label>
             <div className="grid grid-cols-3 gap-3">
               {[
-                { id: 'dark', label: '深色模式 (暗黑)', icon: Moon },
-                { id: 'light', label: '淺色模式 (明亮)', icon: Sun },
-                { id: 'system', label: '跟隨系統偏好', icon: Laptop },
+                { id: 'dark', label: t('themes.dark'), icon: Moon },
+                { id: 'light', label: t('themes.light'), icon: Sun },
+                { id: 'system', label: t('themes.system'), icon: Laptop },
               ].map((m) => {
                 const Icon = m.icon;
                 const isSelected = prefs.theme === m.id;
@@ -298,7 +305,7 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
           {/* 系統強調色系 */}
           <div>
             <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2.5">
-              風格強調色 (Accent Palette)
+              {t('accentPalette')}
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               {ACCENT_COLORS.map((c) => {
@@ -315,7 +322,7 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
                     }`}
                   >
                     <span className={`h-4 w-4 rounded-full ${c.bgClass} shadow-sm shrink-0`} />
-                    <span className="truncate">{c.label}</span>
+                    <span className="truncate">{t(`colors.${c.id}` as any)}</span>
                   </button>
                 );
               })}
@@ -327,13 +334,13 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
         <section className="p-6 rounded-2xl bg-card border border-border shadow-sm space-y-4">
           <div className="flex items-center gap-2.5 border-b border-border pb-3">
             <Globe className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-bold text-foreground">語言與國際化 (Language & Locale)</h2>
+            <h2 className="text-lg font-bold text-foreground">{t('languageTitle')}</h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {[
-              { id: 'zh-TW', name: '繁體中文 (台灣)', note: '預設推薦語言，專為繁體中文車主打造' },
-              { id: 'en', name: 'English (US)', note: 'International English Interface' },
+              { id: 'zh-TW', name: '繁體中文 (台灣)', note: t('languages.zhTwNote') },
+              { id: 'en', name: 'English (US)', note: t('languages.enNote') },
             ].map((lang) => {
               const isSelected = prefs.locale === lang.id;
               return (
@@ -362,66 +369,66 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
         <section className="p-6 rounded-2xl bg-card border border-border shadow-sm space-y-4">
           <div className="flex items-center gap-2.5 border-b border-border pb-3">
             <Gauge className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-bold text-foreground">度量衡與計量單位 (Units & Measurement)</h2>
+            <h2 className="text-lg font-bold text-foreground">{t('unitsTitle')}</h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
               <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                行駛里程單位
+                {t('distanceUnit')}
               </label>
               <select
                 value={prefs.distanceUnit}
                 onChange={(e) => setPrefs((prev) => ({ ...prev, distanceUnit: e.target.value }))}
                 className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm font-semibold"
               >
-                <option value="km">公里 (km - 公制)</option>
-                <option value="mi">英里 (mi - 英制)</option>
+                <option value="km">{t('distanceOptions.km')}</option>
+                <option value="mi">{t('distanceOptions.mi')}</option>
               </select>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                燃油容積單位
+                {t('volumeUnit')}
               </label>
               <select
                 value={prefs.volumeUnit}
                 onChange={(e) => setPrefs((prev) => ({ ...prev, volumeUnit: e.target.value }))}
                 className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm font-semibold"
               >
-                <option value="L">公升 (L)</option>
-                <option value="gal">加侖 (Gallon)</option>
+                <option value="L">{t('volumeOptions.L')}</option>
+                <option value="gal">{t('volumeOptions.gal')}</option>
               </select>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                油耗計算格式
+                {t('fuelEconomyUnit')}
               </label>
               <select
                 value={prefs.fuelEconomyUnit}
                 onChange={(e) => setPrefs((prev) => ({ ...prev, fuelEconomyUnit: e.target.value }))}
                 className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm font-semibold"
               >
-                <option value="km/L">km/L (每公升公里數)</option>
-                <option value="L/100km">L/100km (百公里耗油量)</option>
-                <option value="mpg">MPG (每加侖英里數)</option>
+                <option value="km/L">{t('fuelEconomyOptions.km/L')}</option>
+                <option value="L/100km">{t('fuelEconomyOptions.L/100km')}</option>
+                <option value="mpg">{t('fuelEconomyOptions.mpg')}</option>
               </select>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                幣別顯示符號
+                {t('currencyLabel')}
               </label>
               <select
                 value={prefs.currency}
                 onChange={(e) => setPrefs((prev) => ({ ...prev, currency: e.target.value }))}
                 className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm font-semibold"
               >
-                <option value="TWD">新台幣 (NT$)</option>
-                <option value="USD">美元 ($)</option>
-                <option value="EUR">歐元 (€)</option>
-                <option value="JPY">日圓 (¥)</option>
+                <option value="TWD">{t('currencyOptions.TWD')}</option>
+                <option value="USD">{t('currencyOptions.USD')}</option>
+                <option value="EUR">{t('currencyOptions.EUR')}</option>
+                <option value="JPY">{t('currencyOptions.JPY')}</option>
               </select>
             </div>
           </div>
@@ -431,13 +438,13 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
         <section className="p-6 rounded-2xl bg-card border border-border shadow-sm space-y-4">
           <div className="flex items-center gap-2.5 border-b border-border pb-3">
             <Bell className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-bold text-foreground">零件保養預警閥值 (Maintenance Alerts)</h2>
+            <h2 className="text-lg font-bold text-foreground">{t('alertsTitle')}</h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                里程提前預警量 (即將到期提醒)
+                {t('mileageThresholdLabel')}
               </label>
               <select
                 value={prefs.alertMileageThreshold}
@@ -446,19 +453,19 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
                 }
                 className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm font-semibold"
               >
-                <option value={500}>距離到期前 500 km 發出預警</option>
-                <option value={1000}>距離到期前 1,000 km 發出預警 (推薦)</option>
-                <option value={1500}>距離到期前 1,500 km 發出預警</option>
-                <option value={2000}>距離到期前 2,000 km 發出預警</option>
+                <option value={500}>{t('mileageThresholdOption', { km: '500' })}</option>
+                <option value={1000}>{t('mileageThresholdRecommended')}</option>
+                <option value={1500}>{t('mileageThresholdOption', { km: '1,500' })}</option>
+                <option value={2000}>{t('mileageThresholdOption', { km: '2,000' })}</option>
               </select>
               <p className="text-[11px] text-muted-foreground mt-1">
-                當零件剩餘行駛壽命低於此數值時，儀表板將標示為黃色「即將到期」提醒。
+                {t('mileageThresholdDesc')}
               </p>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                天數提前預警量 (時間週期提醒)
+                {t('daysThresholdLabel')}
               </label>
               <select
                 value={prefs.alertDaysThreshold}
@@ -467,13 +474,13 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
                 }
                 className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm font-semibold"
               >
-                <option value={14}>距離保養期 14 天前預警</option>
-                <option value={30}>距離保養期 30 天前預警 (推薦)</option>
-                <option value={45}>距離保養期 45 天前預警</option>
-                <option value={60}>距離保養期 60 天前預警</option>
+                <option value={14}>{t('daysThresholdOption', { days: 14 })}</option>
+                <option value={30}>{t('daysThresholdRecommended')}</option>
+                <option value={45}>{t('daysThresholdOption', { days: 45 })}</option>
+                <option value={60}>{t('daysThresholdOption', { days: 60 })}</option>
               </select>
               <p className="text-[11px] text-muted-foreground mt-1">
-                當零件更換間隔天數逼近有效週期時發出時間預警。
+                {t('daysThresholdDesc')}
               </p>
             </div>
           </div>
@@ -483,23 +490,23 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
         <section className="p-6 rounded-2xl bg-card border border-border shadow-sm space-y-4">
           <div className="flex items-center gap-2.5 border-b border-border pb-3">
             <Compass className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-bold text-foreground">預設首頁導向 (Landing Preference)</h2>
+            <h2 className="text-lg font-bold text-foreground">{t('landingTitle')}</h2>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-              每次登入後預設進入之功能首頁
+              {t('landingLabel')}
             </label>
             <select
               value={prefs.defaultLanding}
               onChange={(e) => setPrefs((prev) => ({ ...prev, defaultLanding: e.target.value }))}
               className="w-full sm:w-80 px-3 py-2 rounded-xl border border-border bg-background text-sm font-semibold"
             >
-              <option value="/dashboard">儀表板 (健康監控與統計總覽)</option>
-              <option value="/vehicles">車輛管理 (名下愛車清單)</option>
-              <option value="/maintenance">維修保養 (保養工單與零件細項)</option>
-              <option value="/refueling">加油紀錄 (油耗與花費分析)</option>
-              <option value="/expenses">其他費用 (稅金、保險與雜項)</option>
+              <option value="/dashboard">{t('landingOptions.dashboard')}</option>
+              <option value="/vehicles">{t('landingOptions.vehicles')}</option>
+              <option value="/maintenance">{t('landingOptions.maintenance')}</option>
+              <option value="/refueling">{t('landingOptions.refueling')}</option>
+              <option value="/expenses">{t('landingOptions.expenses')}</option>
             </select>
           </div>
         </section>
@@ -509,19 +516,19 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
           <div className="flex items-center justify-between border-b border-border pb-3">
             <div className="flex items-center gap-2.5">
               <Layers className="h-5 w-5 text-primary" />
-              <h2 className="text-lg font-bold text-foreground">功能模組擴充參數 (Extensible Modules)</h2>
+              <h2 className="text-lg font-bold text-foreground">{t('modulesTitle')}</h2>
             </div>
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/20">
               <Sparkles className="h-3 w-3" />
-              動態擴充架構就緒
+              {t('modulesBadge')}
             </span>
           </div>
 
           <div className="space-y-3">
             <label className="flex items-center justify-between p-3.5 rounded-xl border border-border bg-background hover:bg-muted/50 cursor-pointer transition-colors">
               <div>
-                <div className="text-sm font-bold text-foreground">零件更換與保養即時預警通知</div>
-                <div className="text-xs text-muted-foreground">在儀表板與狀態條即時標註需關注之耗材</div>
+                <div className="text-sm font-bold text-foreground">{t('modMaintenanceAlerts')}</div>
+                <div className="text-xs text-muted-foreground">{t('modMaintenanceAlertsDesc')}</div>
               </div>
               <input
                 type="checkbox"
@@ -544,9 +551,9 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
 
             <label className="flex items-center justify-between p-3.5 rounded-xl border border-border bg-background hover:bg-muted/50 cursor-pointer transition-colors">
               <div>
-                <div className="text-sm font-bold text-foreground">定期加油與油耗異常監控提醒</div>
+                <div className="text-sm font-bold text-foreground">{t('modFuelLogs')}</div>
                 <div className="text-xs text-muted-foreground">
-                  當油耗大幅偏離平均水準時提供經濟駕駛建議
+                  {t('modFuelLogsDesc')}
                 </div>
               </div>
               <input
@@ -570,8 +577,8 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
 
             <label className="flex items-center justify-between p-3.5 rounded-xl border border-border bg-background hover:bg-muted/50 cursor-pointer transition-colors">
               <div>
-                <div className="text-sm font-bold text-foreground">月度車輛養護總支出分析報表</div>
-                <div className="text-xs text-muted-foreground">自動彙整當月保養、加油與稅險花費總額</div>
+                <div className="text-sm font-bold text-foreground">{t('modMonthlyDigest')}</div>
+                <div className="text-xs text-muted-foreground">{t('modMonthlyDigestDesc')}</div>
               </div>
               <input
                 type="checkbox"
@@ -602,7 +609,7 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
           onClick={() => router.back()}
           className="px-5 py-2.5 rounded-xl border border-border font-semibold text-sm hover:bg-muted"
         >
-          取消返回
+          {t('cancelReturn')}
         </button>
         <button
           onClick={() => handleSave()}
@@ -610,7 +617,7 @@ export default function SettingsClient({ currentLocale }: { currentLocale: strin
           className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-primary text-primary-foreground font-bold shadow-lg shadow-primary/25 hover:bg-primary/90 transition-all active:scale-95 disabled:opacity-50"
         >
           <Save className="h-4 w-4" />
-          {saving ? '儲存中...' : '儲存所有偏好設定'}
+          {saving ? tCommon('saving') : t('saveAllButton')}
         </button>
       </div>
     </div>

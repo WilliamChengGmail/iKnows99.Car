@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { Wrench, Calendar, Gauge, Plus, X, Search, ChevronRight, AlertCircle, Package, Pencil, Trash2, Paperclip } from 'lucide-react';
 import { usePreferences } from '@/components/PreferencesProvider';
 import { convertDistance, getDistanceUnitLabel, formatCurrency, getCurrencySymbol } from '@/lib/preferences';
@@ -16,7 +17,11 @@ import MaintenanceItemsEditor, {
 import { uploadRecordAttachments } from '@/lib/image-compress';
 import type { ServiceCatalogItem, PartCatalogItem } from '@/lib/catalog-helpers';
 
+const KNOWN_PAYMENT_METHODS = new Set(['現金', '信用卡', '轉帳', '行動支付', '其他']);
+
 export default function MaintenanceClient({ locale }: { locale: string }) {
+  const t = useTranslations('maintenance');
+  const tCommon = useTranslations('common');
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -216,7 +221,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
         it.subtotal.trim() ||
         it.remarks.trim();
       if (!it.item_name.trim() && hasAnyValue) {
-        setError(`第 ${i + 1} 筆零件細項缺少「品項名稱」，請補齊名稱或刪除該列`);
+        setError(t('missingItemNameError', { index: i + 1 }));
         return;
       }
     }
@@ -268,7 +273,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || (isEdit ? '更新失敗' : '新增失敗'));
+      if (!res.ok) throw new Error(data.error || (isEdit ? tCommon('updateFailed') : tCommon('createFailed')));
 
       const targetRecordId = isEdit ? editingRecord.record_id : data.record_id;
       if (!isEdit && targetRecordId) {
@@ -290,7 +295,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
         } catch (uploadErr: any) {
           fetchRecords(selectedVehicleId);
           fetchVehicles();
-          throw new Error(`工單已儲存，但照片上傳失敗：${uploadErr.message || '請稍後再試'}`);
+          throw new Error(t('savedUploadFailed', { error: uploadErr.message || t('uploadRetry') }));
         }
       }
 
@@ -318,7 +323,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
       });
       if (!res.ok) {
         const data = await res.json();
-        throw new Error(data.error || '刪除失敗');
+        throw new Error(data.error || tCommon('deleteFailed'));
       }
       if (activeRecord?.record_id === deletingRecord.record_id) {
         setActiveRecord(null);
@@ -343,6 +348,11 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
     );
   });
 
+  const formatPaymentLabel = (pm?: string | null) => {
+    const val = pm || '現金';
+    return KNOWN_PAYMENT_METHODS.has(val) ? t(`paymentMethods.${val}` as any) : val;
+  };
+
   return (
     <div className="container mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
       {/* 標題與操作區 */}
@@ -350,9 +360,9 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
         <div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground flex items-center gap-2">
             <Wrench className="h-6 w-6 text-primary" />
-            維修保養履歷
+            {t('title')}
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">完整追蹤保養工單主檔與所有更換之零件工單細項</p>
+          <p className="text-sm text-muted-foreground mt-1">{t('subtitle')}</p>
         </div>
 
         <button
@@ -360,7 +370,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-bold shadow-md shadow-primary/20 transition-all cursor-pointer w-fit"
         >
           <Plus className="h-4 w-4" />
-          登記新保養工單
+          {t('addRecord')}
         </button>
       </div>
 
@@ -376,7 +386,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                 : 'bg-card border border-border text-muted-foreground hover:bg-muted'
             }`}
           >
-            全部愛車 ({records.length})
+            {tCommon('allVehicles')} ({records.length})
           </button>
           {vehicles.map((v) => (
             <button
@@ -401,7 +411,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="搜尋工單標題、車牌或車輛暱稱..."
+            placeholder={t('searchPlaceholder')}
             className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-border bg-card text-foreground text-xs focus:ring-2 focus:ring-primary focus:outline-none"
           />
         </div>
@@ -410,12 +420,12 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
       {/* 工單列表表格 */}
       <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
         {loading ? (
-          <div className="p-12 text-center text-muted-foreground text-sm">載入保養工單中...</div>
+          <div className="p-12 text-center text-muted-foreground text-sm">{t('loading')}</div>
         ) : filteredRecords.length === 0 ? (
           <div className="p-12 text-center space-y-3">
             <Wrench className="h-10 w-10 text-muted-foreground/40 mx-auto" />
-            <p className="text-base font-bold text-foreground">尚無維修保養紀錄</p>
-            <p className="text-xs text-muted-foreground">點擊上方按鈕建立第一筆保養工單，追蹤零件消耗壽命！</p>
+            <p className="text-base font-bold text-foreground">{t('emptyTitle')}</p>
+            <p className="text-xs text-muted-foreground">{t('emptySubtitle')}</p>
           </div>
         ) : (
           <div className="divide-y divide-border">
@@ -450,11 +460,11 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                         </span>
                       )}
                       <span className="flex items-center gap-1.5">
-                        <Package className="h-4 w-4" /> {r.item_count || 0} 項零件細項
+                        <Package className="h-4 w-4" /> {t('itemCountBadge', { count: r.item_count || 0 })}
                       </span>
                       {Number(r.attachment_count || 0) > 0 && (
                         <span className="flex items-center gap-1.5 text-primary font-semibold">
-                          <Paperclip className="h-4 w-4" /> {r.attachment_count} 張單據
+                          <Paperclip className="h-4 w-4" /> {t('attachmentCountBadge', { count: r.attachment_count })}
                         </span>
                       )}
                     </div>
@@ -463,14 +473,14 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
 
                 <div className="flex items-center justify-between sm:justify-end gap-3">
                   <div className="text-right mr-2">
-                    <p className="text-xs sm:text-sm text-muted-foreground">工單總金額</p>
+                    <p className="text-xs sm:text-sm text-muted-foreground">{t('totalAmountLabel')}</p>
                     <p className="text-lg sm:text-xl font-black font-mono text-emerald-500">
                       {formatCurrency(Number(r.total_amount || 0), currency)}
                     </p>
                   </div>
                   <button
                     type="button"
-                    title="編輯工單"
+                    title={t('editTooltip')}
                     onClick={(e) => {
                       e.stopPropagation();
                       openEditModal(r);
@@ -481,7 +491,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                   </button>
                   <button
                     type="button"
-                    title="刪除工單"
+                    title={t('deleteTooltip')}
                     onClick={(e) => {
                       e.stopPropagation();
                       setDeletingRecord(r);
@@ -510,15 +520,15 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                 </div>
                 <h3 className="text-2xl font-black text-foreground mt-1">{activeRecord.title}</h3>
                 <div className="flex flex-wrap items-center gap-4 text-sm sm:text-base text-muted-foreground mt-1.5">
-                  <span>日期: <strong className="text-foreground font-semibold">{activeRecord.record_date}</strong></span>
-                  <span>里程: <strong className="text-foreground font-mono font-semibold">{convertDistance(Number(activeRecord.mileage || 0), distUnit).toLocaleString()} {distLabel}</strong></span>
-                  <span>付款方式: <strong className="text-foreground font-semibold">{activeRecord.payment_method || '現金'}</strong></span>
+                  <span>{t('dateLabel')}<strong className="text-foreground font-semibold">{activeRecord.record_date}</strong></span>
+                  <span>{t('mileageLabel')}<strong className="text-foreground font-mono font-semibold">{convertDistance(Number(activeRecord.mileage || 0), distUnit).toLocaleString()} {distLabel}</strong></span>
+                  <span>{t('paymentLabel')}<strong className="text-foreground font-semibold">{formatPaymentLabel(activeRecord.payment_method)}</strong></span>
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  title="編輯工單"
+                  title={t('editTooltip')}
                   onClick={() => openEditModal(activeRecord)}
                   className="p-2.5 rounded-xl border border-border text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
                 >
@@ -526,7 +536,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                 </button>
                 <button
                   type="button"
-                  title="刪除工單"
+                  title={t('deleteTooltip')}
                   onClick={() => setDeletingRecord(activeRecord)}
                   className="p-2.5 rounded-xl border border-border text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
                 >
@@ -545,11 +555,11 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
             <div className="space-y-3.5">
               <h4 className="text-base sm:text-lg font-extrabold text-foreground flex items-center gap-2">
                 <Package className="h-5 w-5 text-primary" />
-                零件與保養細項清單 ({activeItems.length} 項)
+                {t('itemsListTitle', { count: activeItems.length })}
               </h4>
 
               {activeItems.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-6 text-center">此工單無獨立細項零件記錄</p>
+                <p className="text-sm text-muted-foreground py-6 text-center">{t('noItems')}</p>
               ) : (
                 <>
                   {/* 行動裝置卡片視圖 (< 768px) */}
@@ -564,7 +574,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                             )}
                           </div>
                           <div className="text-right shrink-0">
-                            <div className="text-xs text-muted-foreground">小計</div>
+                            <div className="text-xs text-muted-foreground">{t('subtotal')}</div>
                             <div className="text-base font-black font-mono text-emerald-500">
                               {formatCurrency(Number(item.subtotal || 0), currency)}
                             </div>
@@ -573,17 +583,17 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
 
                         <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/60 text-xs">
                           <div>
-                            <span className="text-muted-foreground">單價 × 數量：</span>
+                            <span className="text-muted-foreground">{t('unitPriceQty')}</span>
                             <span className="font-mono font-semibold text-foreground">
                               {formatCurrency(Number(item.unit_price || 0), currency)} × {item.quantity || 1}
                             </span>
                           </div>
                           <div>
-                            <span className="text-muted-foreground">時間壽命：</span>
+                            <span className="text-muted-foreground">{t('lifespanDate')}</span>
                             <span className="font-semibold text-foreground">{item.lifespan_date || '-'}</span>
                           </div>
                           <div className="col-span-2">
-                            <span className="text-muted-foreground">壽命里程：</span>
+                            <span className="text-muted-foreground">{t('lifespanMileage')}</span>
                             <span className="font-mono font-semibold text-foreground">
                               {item.lifespan_mileage
                                 ? `${convertDistance(Number(item.lifespan_mileage), distUnit).toLocaleString()} ${distLabel}`
@@ -591,7 +601,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                             </span>
                           </div>
                           {item.remarks && (
-                            <div className="col-span-2 text-muted-foreground">備註：{item.remarks}</div>
+                            <div className="col-span-2 text-muted-foreground">{t('remarksLabel')}{item.remarks}</div>
                           )}
                         </div>
                       </div>
@@ -603,14 +613,14 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                     <table className="w-full text-left text-sm sm:text-base">
                       <thead className="bg-muted/60 border-b border-border text-xs sm:text-sm font-bold text-muted-foreground">
                         <tr>
-                          <th className="px-4 py-3.5 whitespace-nowrap">品項名稱</th>
-                          <th className="px-4 py-3.5 whitespace-nowrap">規格說明</th>
-                          <th className="px-4 py-3.5 whitespace-nowrap">壽命 (天/月/年)</th>
-                          <th className="px-4 py-3.5 whitespace-nowrap">壽命里程</th>
-                          <th className="px-4 py-3.5 text-right whitespace-nowrap">單價</th>
-                          <th className="px-4 py-3.5 text-center whitespace-nowrap">數量</th>
-                          <th className="px-4 py-3.5 text-right whitespace-nowrap">小計</th>
-                          <th className="px-4 py-3.5 whitespace-nowrap">備註</th>
+                          <th className="px-4 py-3.5 whitespace-nowrap">{t('colItemName')}</th>
+                          <th className="px-4 py-3.5 whitespace-nowrap">{t('colSpec')}</th>
+                          <th className="px-4 py-3.5 whitespace-nowrap">{t('colLifespanDate')}</th>
+                          <th className="px-4 py-3.5 whitespace-nowrap">{t('colLifespanMileage')}</th>
+                          <th className="px-4 py-3.5 text-right whitespace-nowrap">{t('colUnitPrice')}</th>
+                          <th className="px-4 py-3.5 text-center whitespace-nowrap">{t('colQuantity')}</th>
+                          <th className="px-4 py-3.5 text-right whitespace-nowrap">{t('colSubtotal')}</th>
+                          <th className="px-4 py-3.5 whitespace-nowrap">{t('colRemarks')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border font-medium">
@@ -635,7 +645,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
 
             {activeRecord.notes && (
               <div className="p-4 rounded-xl bg-muted/50 border border-border text-sm sm:text-base text-muted-foreground">
-                <span className="font-bold text-foreground">工單備註：</span> {activeRecord.notes}
+                <span className="font-bold text-foreground">{t('workOrderNotes')}</span> {activeRecord.notes}
               </div>
             )}
 
@@ -648,7 +658,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
             </div>
 
             <div className="flex items-center justify-between pt-3 border-t border-border">
-              <span className="text-base font-bold text-foreground">工單合計金額</span>
+              <span className="text-base font-bold text-foreground">{t('grandTotal')}</span>
               <span className="text-2xl font-black font-mono text-emerald-500">{formatCurrency(Number(activeRecord.total_amount || 0), currency)}</span>
             </div>
           </div>
@@ -661,9 +671,9 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
           <div className="w-full max-w-4xl max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-border bg-card p-5 sm:p-7 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div>
-                <h3 className="text-xl font-black text-foreground">{editingRecord ? '編輯保養工單與零件細項' : '登記保養工單與零件細項'}</h3>
+                <h3 className="text-xl font-black text-foreground">{editingRecord ? t('editModalTitle') : t('createModalTitle')}</h3>
                 <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                  一次完成工單主檔與多筆零件細項登錄，將自動同步儀表板零件健康度監控
+                  {t('modalSubtitle')}
                 </p>
               </div>
               <button onClick={() => setShowAddModal(false)} className="text-muted-foreground hover:bg-muted p-1.5 rounded-lg cursor-pointer">
@@ -680,7 +690,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
 
             <form onSubmit={handleSaveRecord} className="space-y-4 text-sm">
               <div className="space-y-1">
-                <label className="font-bold text-muted-foreground">選擇車輛 *</label>
+                <label className="font-bold text-muted-foreground">{t('selectVehicle')}</label>
                 <select
                   value={newVehicleId}
                   disabled={!!editingRecord}
@@ -689,7 +699,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                 >
                   {vehicles.map((v) => (
                     <option key={v.vehicle_id} value={v.vehicle_id}>
-                      {v.plate_number} {v.nickname ? `(${v.nickname})` : ''} - 目前里程: {convertDistance(Number(v.current_mileage || 0), distUnit).toLocaleString()} {distLabel}
+                      {v.plate_number} {v.nickname ? `(${v.nickname})` : ''} - {t('vehicleOptionMileage')}{convertDistance(Number(v.current_mileage || 0), distUnit).toLocaleString()} {distLabel}
                     </option>
                   ))}
                 </select>
@@ -697,7 +707,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="font-bold text-muted-foreground">工單日期 *</label>
+                  <label className="font-bold text-muted-foreground">{t('recordDate')}</label>
                   <input
                     type="date"
                     required
@@ -707,12 +717,12 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-bold text-muted-foreground">保養時里程 (km 基準)</label>
+                  <label className="font-bold text-muted-foreground">{t('serviceMileage', { unit: distLabel })}</label>
                   <input
                     type="number"
                     value={newMileage}
                     onChange={(e) => setNewMileage(e.target.value)}
-                    placeholder="例如: 50000"
+                    placeholder={t('serviceMileagePlaceholder')}
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm font-mono focus:ring-2 focus:ring-primary focus:outline-none"
                   />
                 </div>
@@ -720,7 +730,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
 
               <div className="space-y-1.5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <label className="font-bold text-muted-foreground">工單標題/主要項目 *</label>
+                  <label className="font-bold text-muted-foreground">{t('workOrderTitle')}</label>
                   {serviceCatalog.length > 0 && (
                     <select
                       value=""
@@ -735,7 +745,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                       }}
                       className="px-2.5 py-1 rounded-lg border border-border bg-muted/50 text-xs font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary max-w-full sm:max-w-[260px]"
                     >
-                      <option value="">＋ 從維修項目目錄快速選取...</option>
+                      <option value="">{t('quickCatalogSelect')}</option>
                       {serviceCatalog.map((s) => (
                         <option key={s.id} value={s.service_name}>
                           [{s.category}] {s.service_name}
@@ -755,14 +765,14 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                   list="maintenance-service-catalog"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="可自行輸入或從右方選取後台維修項目（例如: 定期小保養）"
+                  placeholder={t('titlePlaceholder')}
                   className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs sm:text-sm font-bold text-muted-foreground">總金額 ({currencySymbol})</label>
+                  <label className="text-xs sm:text-sm font-bold text-muted-foreground">{t('totalAmountInput', { symbol: currencySymbol })}</label>
                   <input
                     type="number"
                     step="any"
@@ -771,22 +781,22 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                       setNewAmount(e.target.value);
                       setAmountManuallyEdited(e.target.value !== '');
                     }}
-                    placeholder="可由下方細項自動加總或手動輸入"
+                    placeholder={t('totalAmountPlaceholder')}
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm font-mono focus:ring-2 focus:ring-primary focus:outline-none"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-bold text-muted-foreground">付款方式</label>
+                  <label className="font-bold text-muted-foreground">{t('paymentMethod')}</label>
                   <select
                     value={newPaymentMethod}
                     onChange={(e) => setNewPaymentMethod(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
                   >
-                    <option value="現金">現金</option>
-                    <option value="信用卡">信用卡</option>
-                    <option value="轉帳">轉帳</option>
-                    <option value="行動支付">行動支付</option>
-                    <option value="其他">其他</option>
+                    <option value="現金">{t('paymentMethods.現金')}</option>
+                    <option value="信用卡">{t('paymentMethods.信用卡')}</option>
+                    <option value="轉帳">{t('paymentMethods.轉帳')}</option>
+                    <option value="行動支付">{t('paymentMethods.行動支付')}</option>
+                    <option value="其他">{t('paymentMethods.其他')}</option>
                   </select>
                 </div>
               </div>
@@ -805,12 +815,12 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
               />
 
               <div className="space-y-1">
-                <label className="text-xs sm:text-sm font-bold text-muted-foreground">備註</label>
+                <label className="text-xs sm:text-sm font-bold text-muted-foreground">{t('notes')}</label>
                 <textarea
                   value={newNotes}
                   onChange={(e) => setNewNotes(e.target.value)}
                   rows={2}
-                  placeholder="保養廠名稱或注意事項"
+                  placeholder={t('notesPlaceholder')}
                   className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
                 />
               </div>
@@ -827,8 +837,8 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                 <PendingFilesPicker
                   files={pendingFiles}
                   onChange={setPendingFiles}
-                  label="附加單據 / 施工照片（選填，將自動壓縮上傳）"
-                  placeholder="點擊選取圖片檔案（可多選）"
+                  label={t('pendingPhotosLabel')}
+                  placeholder={t('pendingPhotosPlaceholder')}
                 />
               )}
 
@@ -838,14 +848,14 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                   onClick={() => setShowAddModal(false)}
                   className="px-3.5 py-2 rounded-xl border border-border text-xs font-bold text-muted-foreground hover:bg-muted cursor-pointer"
                 >
-                  取消
+                  {tCommon('cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="px-5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold shadow-md shadow-primary/20 cursor-pointer disabled:opacity-50"
                 >
-                  {submitting ? '儲存中...' : editingRecord ? '儲存修改' : '確認建立工單'}
+                  {submitting ? tCommon('saving') : editingRecord ? tCommon('saveChanges') : t('submitCreate')}
                 </button>
               </div>
             </form>
@@ -857,9 +867,9 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
       {deletingRecord && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl space-y-4">
-            <h3 className="text-lg font-bold text-foreground">確認刪除保養工單？</h3>
+            <h3 className="text-lg font-bold text-foreground">{t('deleteModalTitle')}</h3>
             <p className="text-sm text-muted-foreground">
-              即將刪除「<span className="font-bold text-foreground">{deletingRecord.title}</span>」（{deletingRecord.record_date}），其關聯之零件細項亦會一併移除且無法復原。
+              {t('deleteModalBody', { title: deletingRecord.title, date: deletingRecord.record_date })}
             </p>
             <div className="flex justify-end gap-2 pt-2">
               <button
@@ -867,7 +877,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                 onClick={() => setDeletingRecord(null)}
                 className="px-4 py-2 rounded-xl border border-border text-xs font-bold hover:bg-muted cursor-pointer"
               >
-                取消
+                {tCommon('cancel')}
               </button>
               <button
                 type="button"
@@ -875,7 +885,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                 onClick={handleDeleteRecord}
                 className="px-4 py-2 rounded-xl bg-destructive text-destructive-foreground text-xs font-bold hover:bg-destructive/90 disabled:opacity-50 cursor-pointer"
               >
-                {deleting ? '刪除中...' : '確認刪除'}
+                {deleting ? tCommon('deleting') : tCommon('confirmDelete')}
               </button>
             </div>
           </div>

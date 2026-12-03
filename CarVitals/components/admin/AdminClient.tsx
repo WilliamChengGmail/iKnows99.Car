@@ -2,16 +2,21 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { Shield, Users, Car, UserPlus, Check, X, ShieldAlert, RefreshCw, KeyRound, Copy, Crown, ArrowUpCircle, ArrowDownCircle, Lock, ImageIcon, Wrench, Package, ScrollText } from 'lucide-react';
 import { getEffectiveTierInfo, MEMBERSHIP_TIER_MAP, type MembershipTier } from '@/lib/membership';
 import CatalogManager from './CatalogManager';
 import SystemLogsManager from './SystemLogsManager';
 
 export default function AdminClient({ locale }: { locale: string }) {
+  const t = useTranslations('admin');
+  const tCommon = useTranslations('common');
+  const tMembership = useTranslations('membership');
   const router = useRouter();
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [accessDenied, setAccessDenied] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [activeTab, setActiveTab] = useState<'users' | 'services' | 'parts' | 'logs'>('users');
   const [unresolvedAnomalyCount, setUnresolvedAnomalyCount] = useState(0);
@@ -36,11 +41,13 @@ export default function AdminClient({ locale }: { locale: string }) {
     try {
       setLoading(true);
       setError('');
+      setAccessDenied(false);
       const res = await fetch('/api/admin/users');
       if (res.status === 403) {
-        throw new Error('存取被拒：僅系統管理者 (admin) 具備此頁面權限');
+        setAccessDenied(true);
+        throw new Error(t('forbiddenError'));
       }
-      if (!res.ok) throw new Error('讀取使用者列表失敗');
+      if (!res.ok) throw new Error(t('loadUsersError'));
 
       const data = await res.json();
       setUsers(data.users || []);
@@ -70,7 +77,7 @@ export default function AdminClient({ locale }: { locale: string }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ is_active: currentStatus === 1 ? 0 : 1 }),
       });
-      if (!res.ok) throw new Error('更新狀態失敗');
+      if (!res.ok) throw new Error(tCommon('updateFailed'));
       fetchUsers();
     } catch (e: any) {
       alert(e.message);
@@ -78,8 +85,11 @@ export default function AdminClient({ locale }: { locale: string }) {
   };
 
   const handleChangeTier = async (userId: number, username: string, targetTier: MembershipTier) => {
-    const actionLabel = targetTier === 'premium' ? '提升為「高級會員 (Lv.2)」' : '調整為「一般會員 (Lv.1)」';
-    if (!confirm(`確定要將使用者 [${username}] ${actionLabel}嗎？`)) {
+    const confirmMsg =
+      targetTier === 'premium'
+        ? t('confirmUpgrade', { username })
+        : t('confirmDowngrade', { username });
+    if (!confirm(confirmMsg)) {
       return;
     }
 
@@ -91,7 +101,7 @@ export default function AdminClient({ locale }: { locale: string }) {
         body: JSON.stringify({ membership_tier: targetTier }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '調整會員等級失敗');
+      if (!res.ok) throw new Error(data.error || t('changeTierError'));
       fetchUsers();
     } catch (e: any) {
       alert(e.message);
@@ -101,7 +111,7 @@ export default function AdminClient({ locale }: { locale: string }) {
   };
 
   const handleResetPassword = async (userId: number, username: string) => {
-    if (!confirm(`確定要重置使用者 [${username}] 的密碼嗎？\n系統將自動產生一組 6~12 碼的隨機臨時密碼，且該使用者下次登入時必須強制更新密碼。`)) {
+    if (!confirm(t('confirmResetPwd', { username }))) {
       return;
     }
 
@@ -110,7 +120,7 @@ export default function AdminClient({ locale }: { locale: string }) {
         method: 'POST',
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '重置密碼失敗');
+      if (!res.ok) throw new Error(data.error || t('resetPwdError'));
 
       setResetResult({
         username: data.username,
@@ -147,7 +157,7 @@ export default function AdminClient({ locale }: { locale: string }) {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '新增失敗');
+      if (!res.ok) throw new Error(data.error || tCommon('createFailed'));
 
       setNewUsername('');
       setNewPassword('');
@@ -163,17 +173,17 @@ export default function AdminClient({ locale }: { locale: string }) {
     }
   };
 
-  if (error && error.includes('存取被拒')) {
+  if (accessDenied) {
     return (
       <div className="container mx-auto p-12 text-center space-y-4">
         <ShieldAlert className="h-16 w-16 mx-auto text-destructive" />
-        <h2 className="text-2xl font-black text-foreground">存取被拒 (403 Forbidden)</h2>
+        <h2 className="text-2xl font-black text-foreground">{t('forbiddenTitle')}</h2>
         <p className="text-sm text-muted-foreground">{error}</p>
         <button
           onClick={() => router.push(`/${locale}/dashboard`)}
           className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-md cursor-pointer"
         >
-          返回首頁儀表板
+          {t('backToDashboard')}
         </button>
       </div>
     );
@@ -184,13 +194,13 @@ export default function AdminClient({ locale }: { locale: string }) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">系統後台管理中心</h1>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">{t('title')}</h1>
             <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 text-xs font-bold border border-emerald-500/20">
-              Admin Only
+              {t('badge')}
             </span>
           </div>
           <p className="text-sm text-muted-foreground mt-1">
-            管理系統使用者帳號與群組等級、維護工單維修項目與零件品項主檔目錄
+            {t('subtitle')}
           </p>
         </div>
 
@@ -198,7 +208,7 @@ export default function AdminClient({ locale }: { locale: string }) {
           <div className="flex items-center gap-2">
             <button
               onClick={fetchUsers}
-              title="重新整理"
+              title={tCommon('refresh')}
               className="p-2.5 rounded-xl border border-border bg-card hover:bg-muted text-muted-foreground transition-all cursor-pointer"
             >
               <RefreshCw className="h-4 w-4" />
@@ -208,7 +218,7 @@ export default function AdminClient({ locale }: { locale: string }) {
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-bold shadow-md shadow-primary/20 transition-all cursor-pointer"
             >
               <UserPlus className="h-4 w-4" />
-              建立新使用者
+              {t('createUserBtn')}
             </button>
           </div>
         )}
@@ -226,7 +236,7 @@ export default function AdminClient({ locale }: { locale: string }) {
           }`}
         >
           <Users className="h-4 w-4" />
-          使用者與群組等級 ({users.length})
+          {t('tabs.users', { count: users.length })}
         </button>
         <button
           type="button"
@@ -238,7 +248,7 @@ export default function AdminClient({ locale }: { locale: string }) {
           }`}
         >
           <Wrench className="h-4 w-4" />
-          維修項目管理
+          {t('tabs.services')}
         </button>
         <button
           type="button"
@@ -250,7 +260,7 @@ export default function AdminClient({ locale }: { locale: string }) {
           }`}
         >
           <Package className="h-4 w-4" />
-          零件品項管理
+          {t('tabs.parts')}
         </button>
         <button
           type="button"
@@ -262,9 +272,9 @@ export default function AdminClient({ locale }: { locale: string }) {
           }`}
         >
           <ScrollText className="h-4 w-4" />
-          系統日誌與異常監控
+          {t('tabs.logs')}
           {unresolvedAnomalyCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full bg-destructive text-destructive-foreground text-[11px] font-black leading-none">
+            <span className="px-1.5 py-0.5 rounded-full bg-destructive text-destructive-foreground text-[11px] font-black">
               {unresolvedAnomalyCount}
             </span>
           )}
@@ -281,9 +291,9 @@ export default function AdminClient({ locale }: { locale: string }) {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="p-5 rounded-2xl border border-border bg-card shadow-sm flex items-center justify-between">
           <div className="space-y-1">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">系統總使用者數</p>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{t('kpi.totalUsers')}</p>
             <p className="text-3xl font-black text-foreground">{users.length}</p>
-            <p className="text-xs text-muted-foreground">已註冊或建立之會員帳號</p>
+            <p className="text-xs text-muted-foreground">{t('kpi.totalUsersDesc')}</p>
           </div>
           <div className="h-12 w-12 rounded-xl bg-purple-500/10 text-purple-500 flex items-center justify-center">
             <Users className="h-6 w-6" />
@@ -292,11 +302,11 @@ export default function AdminClient({ locale }: { locale: string }) {
 
         <div className="p-5 rounded-2xl border border-border bg-card shadow-sm flex items-center justify-between">
           <div className="space-y-1">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">高級會員 / 管理者</p>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{t('kpi.premiumAdmin')}</p>
             <p className="text-3xl font-black text-amber-500">
               {users.filter((u) => u.role === 'admin' || u.membership_tier === 'premium').length}
             </p>
-            <p className="text-xs text-muted-foreground">已開通圖片上傳權限帳號</p>
+            <p className="text-xs text-muted-foreground">{t('kpi.premiumAdminDesc')}</p>
           </div>
           <div className="h-12 w-12 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center">
             <Crown className="h-6 w-6" />
@@ -305,11 +315,11 @@ export default function AdminClient({ locale }: { locale: string }) {
 
         <div className="p-5 rounded-2xl border border-border bg-card shadow-sm flex items-center justify-between">
           <div className="space-y-1">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">全域車輛總數</p>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{t('kpi.totalVehicles')}</p>
             <p className="text-3xl font-black text-foreground">
               {users.reduce((acc, u) => acc + Number(u.vehicle_count || 0), 0)}
             </p>
-            <p className="text-xs text-muted-foreground">所有會員名下累積之總車輛</p>
+            <p className="text-xs text-muted-foreground">{t('kpi.totalVehiclesDesc')}</p>
           </div>
           <div className="h-12 w-12 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center">
             <Car className="h-6 w-6" />
@@ -321,7 +331,7 @@ export default function AdminClient({ locale }: { locale: string }) {
       <div className="rounded-2xl border border-border bg-card p-5 shadow-sm space-y-3">
         <div className="flex items-center gap-2 text-sm sm:text-base font-bold text-foreground">
           <Crown className="h-4 w-4 text-amber-500" />
-          會員群組等級制度與功能權限對照
+          {t('tierGuideTitle')}
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs sm:text-sm">
           {(['standard', 'premium', 'admin'] as const).map((key) => {
@@ -333,7 +343,7 @@ export default function AdminClient({ locale }: { locale: string }) {
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${tier.badgeClass}`}>
-                    {tier.badgeText}
+                    {tMembership(`tiers.${tier.id}.badgeText`)}
                   </span>
                   <span
                     className={`inline-flex items-center gap-1 text-xs font-semibold ${
@@ -342,16 +352,16 @@ export default function AdminClient({ locale }: { locale: string }) {
                   >
                     {tier.canUploadAttachments ? (
                       <>
-                        <ImageIcon className="h-3.5 w-3.5" /> 可上傳圖片
+                        <ImageIcon className="h-3.5 w-3.5" /> {t('canUploadShort')}
                       </>
                     ) : (
                       <>
-                        <Lock className="h-3.5 w-3.5" /> 不可上傳圖片
+                        <Lock className="h-3.5 w-3.5" /> {t('cannotUploadShort')}
                       </>
                     )}
                   </span>
                 </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">{tier.description}</p>
+                <p className="text-xs text-muted-foreground leading-relaxed">{tMembership(`tiers.${tier.id}.description`)}</p>
               </div>
             );
           })}
@@ -360,11 +370,11 @@ export default function AdminClient({ locale }: { locale: string }) {
 
       <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
         <div className="p-5 border-b border-border">
-          <h2 className="text-lg font-bold">使用者帳號清單與車輛配額</h2>
+          <h2 className="text-lg font-bold">{t('userListTitle')}</h2>
         </div>
 
         {loading ? (
-          <div className="p-12 text-center text-muted-foreground">載入使用者列表中...</div>
+          <div className="p-12 text-center text-muted-foreground">{t('loadingUsers')}</div>
         ) : (
           <>
             {/* 行動端使用者卡片視圖 (< 768px) */}
@@ -382,23 +392,23 @@ export default function AdminClient({ locale }: { locale: string }) {
                       </div>
                       <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${tierInfo.badgeClass}`}>
                         {isAdminAccount ? <Shield className="h-3 w-3" /> : isPremium ? <Crown className="h-3 w-3" /> : null}
-                        {tierInfo.badgeText}
+                        {tMembership(`tiers.${tierInfo.id}.badgeText`)}
                       </span>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 text-xs rounded-xl bg-muted/30 p-2.5">
                       <div>
-                        <span className="text-muted-foreground">車輛數：</span>
-                        <span className="font-mono font-bold text-foreground">{u.vehicle_count} 台</span>
+                        <span className="text-muted-foreground">{t('vehiclesCountLabel')}</span>
+                        <span className="font-mono font-bold text-foreground">{t('vehiclesUnit', { count: u.vehicle_count })}</span>
                       </div>
                       <div>
-                        <span className="text-muted-foreground">狀態：</span>
+                        <span className="text-muted-foreground">{t('statusLabel')}</span>
                         <span className={u.is_active === 1 ? 'text-emerald-500 font-bold' : 'text-destructive font-bold'}>
-                          {u.is_active === 1 ? '正常啟用' : '已停用'}
+                          {u.is_active === 1 ? t('statusActive') : t('statusDisabled')}
                         </span>
                       </div>
                       <div className="col-span-2 text-muted-foreground">
-                        最後登入：{u.last_login_at || '尚未登入'}
+                        {t('lastLoginLabel')}{u.last_login_at || t('neverLoggedIn')}
                       </div>
                     </div>
 
@@ -411,7 +421,7 @@ export default function AdminClient({ locale }: { locale: string }) {
                             onClick={() => handleChangeTier(u.id, u.username, 'standard')}
                             className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-border text-muted-foreground cursor-pointer"
                           >
-                            <ArrowDownCircle className="h-3.5 w-3.5" /> 降為一般
+                            <ArrowDownCircle className="h-3.5 w-3.5" /> {t('downgradeToStandard')}
                           </button>
                         ) : (
                           <button
@@ -420,7 +430,7 @@ export default function AdminClient({ locale }: { locale: string }) {
                             onClick={() => handleChangeTier(u.id, u.username, 'premium')}
                             className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300 font-bold cursor-pointer"
                           >
-                            <ArrowUpCircle className="h-3.5 w-3.5" /> 提升至高級會員
+                            <ArrowUpCircle className="h-3.5 w-3.5" /> {t('upgradeToPremium')}
                           </button>
                         )
                       )}
@@ -429,7 +439,7 @@ export default function AdminClient({ locale }: { locale: string }) {
                         onClick={() => handleResetPassword(u.id, u.username)}
                         className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-border text-foreground cursor-pointer"
                       >
-                        <KeyRound className="h-3.5 w-3.5 text-amber-500" /> 重置密碼
+                        <KeyRound className="h-3.5 w-3.5 text-amber-500" /> {t('resetPassword')}
                       </button>
                       {u.username !== 'admin' && (
                         <button
@@ -441,7 +451,7 @@ export default function AdminClient({ locale }: { locale: string }) {
                               : 'border-emerald-500/30 text-emerald-500'
                           }`}
                         >
-                          {u.is_active === 1 ? '停用' : '啟用'}
+                          {u.is_active === 1 ? t('disableBtn') : t('enableBtn')}
                         </button>
                       )}
                     </div>
@@ -455,13 +465,13 @@ export default function AdminClient({ locale }: { locale: string }) {
               <table className="w-full text-left text-sm sm:text-[15px]">
               <thead className="bg-muted/50 border-b border-border text-xs sm:text-sm uppercase text-muted-foreground">
                 <tr>
-                  <th className="px-5 py-3.5 font-bold">使用者帳號</th>
-                  <th className="px-5 py-3.5 font-bold">群組等級 / 權限</th>
-                  <th className="px-5 py-3.5 font-bold">所屬車輛數</th>
-                  <th className="px-5 py-3.5 font-bold">帳號狀態</th>
-                  <th className="px-5 py-3.5 font-bold">密碼狀態</th>
-                  <th className="px-5 py-3.5 font-bold">最後登入時間</th>
-                  <th className="px-5 py-3.5 font-bold text-right">操作</th>
+                  <th className="px-5 py-3.5 font-bold">{t('colUser')}</th>
+                  <th className="px-5 py-3.5 font-bold">{t('colTier')}</th>
+                  <th className="px-5 py-3.5 font-bold">{t('colVehicles')}</th>
+                  <th className="px-5 py-3.5 font-bold">{t('colStatus')}</th>
+                  <th className="px-5 py-3.5 font-bold">{t('colPasswordStatus')}</th>
+                  <th className="px-5 py-3.5 font-bold">{t('colLastLogin')}</th>
+                  <th className="px-5 py-3.5 font-bold text-right">{tCommon('actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -481,38 +491,38 @@ export default function AdminClient({ locale }: { locale: string }) {
                       <div className="flex flex-col items-start gap-1">
                         <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs sm:text-sm font-bold border ${tierInfo.badgeClass}`}>
                           {isAdminAccount ? <Shield className="h-3.5 w-3.5" /> : isPremium ? <Crown className="h-3.5 w-3.5" /> : null}
-                          {tierInfo.badgeText}
+                          {tMembership(`tiers.${tierInfo.id}.badgeText`)}
                         </span>
                         <span className="text-[11px] text-muted-foreground">
-                          {tierInfo.canUploadAttachments ? '可上傳單據照片' : '未開通圖片上傳'}
+                          {tierInfo.canUploadAttachments ? t('canUploadText') : t('cannotUploadText')}
                         </span>
                       </div>
                     </td>
                     <td className="px-5 py-4 font-mono font-bold text-foreground">
-                      {u.vehicle_count} 台
+                      {t('vehiclesUnit', { count: u.vehicle_count })}
                     </td>
                     <td className="px-5 py-4">
                       {u.is_active === 1 ? (
                         <span className="inline-flex items-center gap-1 text-xs sm:text-sm text-emerald-500 font-bold">
-                          <Check className="h-4 w-4" /> 正常啟用
+                          <Check className="h-4 w-4" /> {t('statusActive')}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-xs sm:text-sm text-destructive font-bold">
-                          <X className="h-4 w-4" /> 已停用
+                          <X className="h-4 w-4" /> {t('statusDisabled')}
                         </span>
                       )}
                     </td>
                     <td className="px-5 py-4">
                       {Number(u.must_change_password) === 1 ? (
                         <span className="px-2.5 py-0.5 rounded text-xs font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20">
-                          待更新密碼
+                          {t('mustChangePwd')}
                         </span>
                       ) : (
-                        <span className="text-xs sm:text-sm text-muted-foreground">正常</span>
+                        <span className="text-xs sm:text-sm text-muted-foreground">{t('pwdNormal')}</span>
                       )}
                     </td>
                     <td className="px-5 py-4 text-xs sm:text-sm text-muted-foreground">
-                      {u.last_login_at || '尚未登入'}
+                      {u.last_login_at || t('neverLoggedIn')}
                     </td>
                     <td className="px-5 py-4 text-right">
                       <div className="flex flex-wrap items-center justify-end gap-2">
@@ -522,22 +532,22 @@ export default function AdminClient({ locale }: { locale: string }) {
                               type="button"
                               disabled={updatingTierId === u.id}
                               onClick={() => handleChangeTier(u.id, u.username, 'standard')}
-                              title="調整回一般會員（移除圖片上傳權限）"
+                              title={t('downgradeTooltip')}
                               className="inline-flex items-center gap-1 text-xs sm:text-sm px-2.5 py-1.5 rounded-lg border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-all cursor-pointer font-medium disabled:opacity-50"
                             >
                               <ArrowDownCircle className="h-3.5 w-3.5" />
-                              降為一般
+                              {t('downgradeToStandard')}
                             </button>
                           ) : (
                             <button
                               type="button"
                               disabled={updatingTierId === u.id}
                               onClick={() => handleChangeTier(u.id, u.username, 'premium')}
-                              title="提升為高級會員（開通圖片上傳權限）"
+                              title={t('upgradeTooltip')}
                               className="inline-flex items-center gap-1 text-xs sm:text-sm px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-300 transition-all cursor-pointer font-bold disabled:opacity-50"
                             >
                               <ArrowUpCircle className="h-3.5 w-3.5" />
-                              提升至高級會員
+                              {t('upgradeToPremium')}
                             </button>
                           )
                         )}
@@ -545,11 +555,11 @@ export default function AdminClient({ locale }: { locale: string }) {
                         {/* 重置密碼按鈕 */}
                         <button
                           onClick={() => handleResetPassword(u.id, u.username)}
-                          title="重置密碼並產生隨機臨時密碼"
+                          title={t('resetPasswordTooltip')}
                           className="inline-flex items-center gap-1 text-xs sm:text-sm px-3 py-1.5 rounded-lg border border-border hover:bg-muted text-foreground transition-all cursor-pointer font-medium"
                         >
                           <KeyRound className="h-3.5 w-3.5 text-amber-500" />
-                          重置密碼
+                          {t('resetPassword')}
                         </button>
 
                         {/* 啟用/停用按鈕 (admin 不能停用自己) */}
@@ -562,7 +572,7 @@ export default function AdminClient({ locale }: { locale: string }) {
                                 : 'border-emerald-500/30 text-emerald-500 hover:bg-emerald-500/10'
                             }`}
                           >
-                            {u.is_active === 1 ? '停用' : '啟用'}
+                            {u.is_active === 1 ? t('disableBtn') : t('enableBtn')}
                           </button>
                         )}
                       </div>
@@ -589,8 +599,8 @@ export default function AdminClient({ locale }: { locale: string }) {
                   <KeyRound className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-foreground">密碼重置成功</h3>
-                  <p className="text-xs text-muted-foreground">已為使用者 [{resetResult.username}] 產生隨機密碼</p>
+                  <h3 className="text-lg font-bold text-foreground">{t('resetModal.title')}</h3>
+                  <p className="text-xs text-muted-foreground">{t('resetModal.subtitle', { username: resetResult.username })}</p>
                 </div>
               </div>
               <button
@@ -603,7 +613,7 @@ export default function AdminClient({ locale }: { locale: string }) {
 
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                生成的隨機臨時密碼 (請立即提供給使用者)
+                {t('resetModal.tempLabel')}
               </label>
               <div className="flex items-center gap-2 p-3.5 rounded-2xl border border-border bg-muted/60 font-mono text-lg font-black text-foreground tracking-widest justify-between">
                 <span>{resetResult.temporaryPassword}</span>
@@ -612,20 +622,20 @@ export default function AdminClient({ locale }: { locale: string }) {
                   className="px-3 py-1.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
                 >
                   {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                  {copied ? '已複製' : '複製'}
+                  {copied ? tCommon('copied') : tCommon('copy')}
                 </button>
               </div>
             </div>
 
             <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-600 dark:text-amber-300 leading-relaxed">
-              ⚠️ <strong>安全提示</strong>：該使用者使用此臨時密碼首次登入時，系統將**強制鎖定並要求設定全新的個人密碼**，方可解鎖進入系統。
+              {t('resetModal.securityWarning')}
             </div>
 
             <button
               onClick={() => setResetResult(null)}
               className="w-full py-2.5 rounded-xl bg-muted hover:bg-muted/80 text-foreground font-bold text-xs transition-colors cursor-pointer"
             >
-              完成並關閉
+              {t('resetModal.doneBtn')}
             </button>
           </div>
         </div>
@@ -636,7 +646,7 @@ export default function AdminClient({ locale }: { locale: string }) {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-foreground">建立新使用者帳號</h3>
+              <h3 className="text-lg font-bold text-foreground">{t('createModal.title')}</h3>
               <button onClick={() => setShowAddModal(false)} className="text-muted-foreground hover:bg-muted p-1 rounded-lg">
                 <X className="h-4 w-4" />
               </button>
@@ -644,31 +654,31 @@ export default function AdminClient({ locale }: { locale: string }) {
 
             <form onSubmit={handleCreateUser} className="space-y-4">
               <div className="space-y-1">
-                <label className="text-xs font-bold text-muted-foreground">帳號名稱 *</label>
+                <label className="text-xs font-bold text-muted-foreground">{t('createModal.username')}</label>
                 <input
                   type="text"
                   required
                   value={newUsername}
                   onChange={(e) => setNewUsername(e.target.value)}
-                  placeholder="例如: john_doe"
+                  placeholder={t('createModal.usernamePlaceholder')}
                   className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-muted-foreground">初始密碼 *</label>
+                <label className="text-xs font-bold text-muted-foreground">{t('createModal.password')}</label>
                 <input
                   type="password"
                   required
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="至少 6 碼"
+                  placeholder={t('createModal.passwordPlaceholder')}
                   className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-muted-foreground">電子郵件 (選填)</label>
+                <label className="text-xs font-bold text-muted-foreground">{t('createModal.email')}</label>
                 <input
                   type="email"
                   value={newEmail}
@@ -679,27 +689,27 @@ export default function AdminClient({ locale }: { locale: string }) {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-muted-foreground">角色權限</label>
+                <label className="text-xs font-bold text-muted-foreground">{t('createModal.role')}</label>
                 <select
                   value={newRole}
                   onChange={(e) => setNewRole(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 >
-                  <option value="owner">車主會員 (Owner)</option>
-                  <option value="admin">系統管理員 (Admin)</option>
+                  <option value="owner">{t('createModal.roleOwner')}</option>
+                  <option value="admin">{t('createModal.roleAdmin')}</option>
                 </select>
               </div>
 
               {newRole !== 'admin' && (
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-muted-foreground">群組等級</label>
+                  <label className="text-xs font-bold text-muted-foreground">{t('createModal.tier')}</label>
                   <select
                     value={newTier}
                     onChange={(e) => setNewTier(e.target.value as MembershipTier)}
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   >
-                    <option value="standard">Lv.1 一般會員（不含圖片上傳）</option>
-                    <option value="premium">Lv.2 高級會員（開通圖片上傳）</option>
+                    <option value="standard">{t('createModal.tierStandard')}</option>
+                    <option value="premium">{t('createModal.tierPremium')}</option>
                   </select>
                 </div>
               )}
@@ -710,14 +720,14 @@ export default function AdminClient({ locale }: { locale: string }) {
                   onClick={() => setShowAddModal(false)}
                   className="px-3.5 py-2 rounded-xl border border-border text-xs font-bold text-muted-foreground cursor-pointer"
                 >
-                  取消
+                  {tCommon('cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-md cursor-pointer disabled:opacity-50"
                 >
-                  {submitting ? '建立中...' : '確認建立'}
+                  {submitting ? t('createModal.creating') : t('createModal.submit')}
                 </button>
               </div>
             </form>

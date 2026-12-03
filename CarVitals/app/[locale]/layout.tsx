@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
+import type { Metadata } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
-import { getMessages, setRequestLocale } from 'next-intl/server';
+import { getMessages, getTranslations, setRequestLocale } from 'next-intl/server';
 import { locales } from '@/i18n';
 import { ThemeProvider } from '@/components/ThemeProvider';
 import { PreferencesProvider } from '@/components/PreferencesProvider';
@@ -12,6 +13,19 @@ export const dynamic = 'force-dynamic';
 
 export function generateStaticParams() {
   return locales.map((locale) => ({ locale }));
+}
+
+export async function generateMetadata({
+  params: { locale },
+}: {
+  params: { locale: string };
+}): Promise<Metadata> {
+  const safeLocale = locales.includes(locale as any) ? locale : 'zh-TW';
+  const t = await getTranslations({ locale: safeLocale, namespace: 'meta' });
+  return {
+    title: t('title'),
+    description: t('description'),
+  };
 }
 
 export default async function LocaleLayout({

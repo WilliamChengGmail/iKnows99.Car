@@ -15,6 +15,7 @@ import {
   Cell,
 } from 'recharts';
 import { BarChart3, PieChart as PieIcon } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { usePreferences } from '@/components/PreferencesProvider';
 import { useViewport } from '@/components/ViewportProvider';
 import { formatCurrency, getCurrencySymbol } from '@/lib/preferences';
@@ -49,6 +50,7 @@ const COLORS = {
 };
 
 export default function DashboardAnalyticsCharts({ vehicleId }: { vehicleId?: string }) {
+  const t = useTranslations('dashboard.charts');
   const { preferences } = usePreferences();
   const { isMobile } = useViewport();
   const currency = preferences.currency;
@@ -89,9 +91,9 @@ export default function DashboardAnalyticsCharts({ vehicleId }: { vehicleId?: st
 
   const pieData = breakdown
     ? [
-        { name: '維修保養', value: breakdown.maintenanceTotal, color: COLORS.maintenance },
-        { name: '加油油資', value: breakdown.refuelingTotal, color: COLORS.refueling },
-        { name: '其他費用', value: breakdown.expensesTotal, color: COLORS.expenses },
+        { name: t('maintenanceLabel'), value: breakdown.maintenanceTotal, color: COLORS.maintenance },
+        { name: t('refuelingLabel'), value: breakdown.refuelingTotal, color: COLORS.refueling },
+        { name: t('expensesLabel'), value: breakdown.expensesTotal, color: COLORS.expenses },
       ].filter((d) => d.value > 0)
     : [];
 
@@ -101,7 +103,7 @@ export default function DashboardAnalyticsCharts({ vehicleId }: { vehicleId?: st
   if (loading && !breakdown) {
     return (
       <div className="p-8 rounded-3xl border border-border bg-card text-center text-sm text-muted-foreground">
-        正在彙整養護支出統計圖表...
+        {t('loading')}
       </div>
     );
   }
@@ -118,10 +120,10 @@ export default function DashboardAnalyticsCharts({ vehicleId }: { vehicleId?: st
           <div>
             <h3 className="text-lg font-black text-foreground flex items-center gap-2">
               <BarChart3 className="h-5 w-5 text-primary" />
-              養護支出趨勢分析
+              {t('trendTitle')}
             </h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              {mode === 'yearly' ? '歷年維修、加油與雜項花費年度比較' : '最近 12 個活躍月份花費明細堆疊'}
+              {mode === 'yearly' ? t('trendYearlyDesc') : t('trendMonthlyDesc')}
             </p>
           </div>
 
@@ -133,7 +135,7 @@ export default function DashboardAnalyticsCharts({ vehicleId }: { vehicleId?: st
                 mode === 'yearly' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              歷年趨勢
+              {t('yearlyBtn')}
             </button>
             <button
               type="button"
@@ -142,7 +144,7 @@ export default function DashboardAnalyticsCharts({ vehicleId }: { vehicleId?: st
                 mode === 'monthly' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              近 12 個月
+              {t('monthlyBtn')}
             </button>
           </div>
         </div>
@@ -176,9 +178,9 @@ export default function DashboardAnalyticsCharts({ vehicleId }: { vehicleId?: st
                 formatter={(value: any, name: string) => [formatCurrency(Number(value), currency), name]}
               />
               <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
-              <Bar dataKey="maintenance" name="維修保養" stackId="cost" fill={COLORS.maintenance} radius={[0, 0, 0, 0]} />
-              <Bar dataKey="refueling" name="加油油資" stackId="cost" fill={COLORS.refueling} radius={[0, 0, 0, 0]} />
-              <Bar dataKey="expenses" name="其他費用" stackId="cost" fill={COLORS.expenses} radius={[6, 6, 0, 0]} />
+              <Bar dataKey="maintenance" name={t('maintenanceLabel')} stackId="cost" fill={COLORS.maintenance} radius={[0, 0, 0, 0]} />
+              <Bar dataKey="refueling" name={t('refuelingLabel')} stackId="cost" fill={COLORS.refueling} radius={[0, 0, 0, 0]} />
+              <Bar dataKey="expenses" name={t('expensesLabel')} stackId="cost" fill={COLORS.expenses} radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -189,10 +191,10 @@ export default function DashboardAnalyticsCharts({ vehicleId }: { vehicleId?: st
         <div>
           <h3 className="text-lg font-black text-foreground flex items-center gap-2">
             <PieIcon className="h-5 w-5 text-primary" />
-            累計花費結構占比
+            {t('breakdownTitle')}
           </h3>
           <p className="text-xs text-muted-foreground mt-0.5">
-            總支出：{formatCurrency(breakdown.grandTotal, currency)}
+            {t('grandTotal', { amount: formatCurrency(breakdown.grandTotal, currency) })}
           </p>
         </div>
 

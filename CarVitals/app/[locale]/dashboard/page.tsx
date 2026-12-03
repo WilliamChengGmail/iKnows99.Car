@@ -81,23 +81,21 @@ export default async function DashboardPage({
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              {isAdmin ? '系統維運與全域監控儀表板' : t('title')}
+              {isAdmin ? t('adminTitle') : t('title')}
             </h1>
             {isAdmin ? (
               <span className="px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-500 text-xs font-bold border border-purple-500/20">
-                系統管理者專屬視角
+                {t('adminBadge')}
               </span>
             ) : (
               <span className="px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-500 text-xs font-bold border border-blue-500/20">
-                車主個人中心
+                {t('ownerBadge')}
               </span>
             )}
           </div>
           <p className="text-muted-foreground text-sm mt-1">
-            你好，<span className="font-semibold text-foreground">{user.username}</span>！
-            {isAdmin
-              ? ' 系統管理員僅負責全域維運、權限指派與數據審核，不登記個人車輛。'
-              : ' 歡迎管理您的愛車資訊、零件即時壽命與保養履歷。'}
+            {t('greeting')}<span className="font-semibold text-foreground">{user.username}</span>!
+            {isAdmin ? t('adminSubtitle') : t('ownerSubtitle')}
           </p>
         </div>
 
@@ -107,7 +105,7 @@ export default async function DashboardPage({
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-bold shadow-md shadow-purple-600/20 transition-all cursor-pointer w-fit"
           >
             <Shield className="h-4 w-4" />
-            進入使用者與後台管理
+            {t('enterAdmin')}
           </Link>
         ) : (
           <div className="flex items-center gap-2.5 flex-wrap">
@@ -116,28 +114,28 @@ export default async function DashboardPage({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs sm:text-sm font-bold transition-all"
             >
               <Fuel className="h-4 w-4 text-amber-500" />
-              加油油耗
+              {t('quickRefueling')}
             </Link>
             <Link
               href={`/${locale}/expenses`}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs sm:text-sm font-bold transition-all"
             >
               <Receipt className="h-4 w-4 text-emerald-500" />
-              其他費用
+              {t('quickExpenses')}
             </Link>
             <Link
               href={`/${locale}/maintenance`}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs sm:text-sm font-bold transition-all"
             >
               <Wrench className="h-4 w-4 text-blue-500" />
-              保養工單
+              {t('quickMaintenance')}
             </Link>
             <Link
               href={`/${locale}/vehicles`}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs sm:text-sm font-bold shadow-md shadow-primary/20 transition-all"
             >
               <PlusCircle className="h-4 w-4" />
-              管理車籍
+              {t('manageVehicles')}
             </Link>
           </div>
         )}
@@ -146,7 +144,7 @@ export default async function DashboardPage({
       {errorMsg && (
         <div className="p-4 rounded-xl border border-destructive/50 bg-destructive/10 text-destructive flex items-center gap-3">
           <AlertTriangle className="h-5 w-5 shrink-0" />
-          <span>資料庫連線警告：{errorMsg}</span>
+          <span>{t('dbWarning', { error: errorMsg })}</span>
         </div>
       )}
 
@@ -158,13 +156,13 @@ export default async function DashboardPage({
         >
           <div className="space-y-1">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              {isAdmin ? '系統車輛' : '名下愛車'}
+              {isAdmin ? t('kpiVehiclesAdmin') : t('kpiVehiclesOwner')}
             </p>
             <p className="text-2xl sm:text-3xl font-black text-foreground group-hover:text-primary transition-colors">
               {vehicleCount}
             </p>
             <p className="text-[11px] text-muted-foreground">
-              {isAdmin ? '全域活躍車輛' : '登記管理愛車'}
+              {isAdmin ? t('kpiVehiclesDescAdmin') : t('kpiVehiclesDescOwner')}
             </p>
           </div>
           <div className="h-11 w-11 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0">
@@ -178,13 +176,13 @@ export default async function DashboardPage({
         >
           <div className="space-y-1">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              保養工單
+              {t('kpiMaintenance')}
             </p>
             <p className="text-2xl sm:text-3xl font-black text-foreground group-hover:text-primary transition-colors">
               {maintenanceCount}
             </p>
             <p className="text-[11px] text-muted-foreground">
-              {isAdmin ? '全域保養紀錄' : '完整保養歷程'}
+              {isAdmin ? t('kpiMaintenanceDescAdmin') : t('kpiMaintenanceDescOwner')}
             </p>
           </div>
           <div className="h-11 w-11 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0">
@@ -198,13 +196,13 @@ export default async function DashboardPage({
         >
           <div className="space-y-1">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              加油歷程
+              {t('kpiRefueling')}
             </p>
             <p className="text-2xl sm:text-3xl font-black text-foreground group-hover:text-primary transition-colors">
               {refuelingCount}
             </p>
             <p className="text-[11px] text-muted-foreground">
-              {isAdmin ? '全域加油追蹤' : '油耗與花費分析'}
+              {isAdmin ? t('kpiRefuelingDescAdmin') : t('kpiRefuelingDescOwner')}
             </p>
           </div>
           <div className="h-11 w-11 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0">
@@ -218,13 +216,13 @@ export default async function DashboardPage({
         >
           <div className="space-y-1">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              其他費用
+              {t('kpiExpenses')}
             </p>
             <p className="text-2xl sm:text-3xl font-black text-foreground group-hover:text-primary transition-colors">
               {expenseCount}
             </p>
             <p className="text-[11px] text-muted-foreground">
-              {isAdmin ? '全域費用雜項' : '稅金/保險/停車等'}
+              {isAdmin ? t('kpiExpensesDescAdmin') : t('kpiExpensesDescOwner')}
             </p>
           </div>
           <div className="h-11 w-11 rounded-xl bg-purple-500/10 text-purple-500 flex items-center justify-center shrink-0">
@@ -234,7 +232,7 @@ export default async function DashboardPage({
       </div>
 
       {/* 車輛零件即時壽命面板 (核心即時健康監控) */}
-      <Suspense fallback={<div className="p-8 text-center text-muted-foreground text-sm">載入車輛健康狀態中...</div>}>
+      <Suspense fallback={<div className="p-8 text-center text-muted-foreground text-sm">{t('loadingPanel')}</div>}>
         <DashboardHealthPanel locale={locale} />
       </Suspense>
     </div>

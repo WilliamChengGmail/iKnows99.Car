@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { usePreferences } from '@/components/PreferencesProvider';
 import { convertDistance, getDistanceUnitLabel } from '@/lib/preferences';
 import {
@@ -15,14 +16,25 @@ import {
   UserCheck,
   Wrench,
   Receipt,
-  Activity,
   ChevronRight,
   CheckCircle2,
   Edit3,
   Calendar,
 } from 'lucide-react';
 
+const KNOWN_FUEL_TYPES = new Set([
+  '95無鉛汽油',
+  '98無鉛汽油',
+  '92無鉛汽油',
+  '柴油',
+  '油電混合',
+  '純電',
+  '無鉛汽油',
+]);
+
 export default function VehiclesClient({ locale }: { locale: string }) {
+  const t = useTranslations('vehicles');
+  const tCommon = useTranslations('common');
   const router = useRouter();
   const { preferences } = usePreferences();
   const distUnit = preferences.distanceUnit;
@@ -96,7 +108,7 @@ export default function VehiclesClient({ locale }: { locale: string }) {
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '新增失敗');
+      if (!res.ok) throw new Error(data.error || tCommon('createFailed'));
 
       setPlateNumber('');
       setNickname('');
@@ -147,9 +159,9 @@ export default function VehiclesClient({ locale }: { locale: string }) {
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '更新失敗');
+      if (!res.ok) throw new Error(data.error || tCommon('updateFailed'));
 
-      setUpdateSuccess('車籍資料已成功更新！');
+      setUpdateSuccess(t('updateSuccess'));
       fetchVehicles();
       setTimeout(() => {
         setActiveVehicle(null);
@@ -161,22 +173,25 @@ export default function VehiclesClient({ locale }: { locale: string }) {
     }
   };
 
+  const formatFuelLabel = (ft?: string | null) => {
+    const val = ft || '無鉛汽油';
+    return KNOWN_FUEL_TYPES.has(val) ? t(`fuelTypes.${val}` as any) : val;
+  };
+
   return (
     <div className="container mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">車籍資料管理</h1>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">{t('title')}</h1>
             {isAdmin && (
               <span className="px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-500 text-xs font-bold border border-purple-500/20">
-                管理者唯讀監控
+                {t('adminBadge')}
               </span>
             )}
           </div>
           <p className="text-sm text-muted-foreground mt-1">
-            {isAdmin
-              ? '系統管理員模式：檢視全系統各車主名下之車輛檔案，管理員不可在此登記私人車輛'
-              : '管理您所屬的所有車輛檔案與行駛里程'}
+            {isAdmin ? t('adminSubtitle') : t('ownerSubtitle')}
           </p>
         </div>
 
@@ -186,7 +201,7 @@ export default function VehiclesClient({ locale }: { locale: string }) {
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-bold shadow-md shadow-primary/20 transition-all cursor-pointer w-fit"
           >
             <Plus className="h-4 w-4" />
-            登記新車輛
+            {t('addVehicle')}
           </button>
         )}
       </div>
@@ -194,20 +209,18 @@ export default function VehiclesClient({ locale }: { locale: string }) {
       {isAdmin && (
         <div className="p-4 rounded-2xl border border-purple-500/30 bg-purple-500/10 text-purple-600 dark:text-purple-300 flex items-center gap-3 text-sm font-medium">
           <ShieldAlert className="h-5 w-5 shrink-0" />
-          <span>
-            管理者提示：系統管理員（admin）專門負責系統權限維運與數據監管，不持有私人車輛。如需登記車輛與保養維修，請登入車主帳號（例如: william）。
-          </span>
+          <span>{t('adminNotice')}</span>
         </div>
       )}
 
       {loading ? (
-        <div className="p-12 text-center text-muted-foreground">載入車輛資料中...</div>
+        <div className="p-12 text-center text-muted-foreground">{t('loading')}</div>
       ) : vehicles.length === 0 ? (
         <div className="rounded-2xl border border-border bg-card p-12 text-center space-y-3">
           <Car className="h-12 w-12 mx-auto text-muted-foreground/40" />
-          <h3 className="text-lg font-bold text-foreground">目前尚無車輛資料</h3>
+          <h3 className="text-lg font-bold text-foreground">{t('emptyTitle')}</h3>
           <p className="text-sm text-muted-foreground">
-            {isAdmin ? '系統內尚無登記車輛' : '立即新增第一台車輛，開始記錄保養工單與油耗！'}
+            {isAdmin ? t('emptyAdminDesc') : t('emptyOwnerDesc')}
           </p>
         </div>
       ) : (
@@ -236,14 +249,14 @@ export default function VehiclesClient({ locale }: { locale: string }) {
                 {isAdmin && v.owner_username && (
                   <div className="px-3 py-1.5 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-300 text-xs sm:text-sm font-semibold flex items-center gap-1.5">
                     <UserCheck className="h-4 w-4" />
-                    車主帳號: <span className="font-bold">{v.owner_username}</span>
+                    {t('ownerAccount')} <span className="font-bold">{v.owner_username}</span>
                   </div>
                 )}
 
                 <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border/60">
                   <div className="space-y-0.5">
                     <span className="text-xs text-muted-foreground flex items-center gap-1">
-                      <Gauge className="h-3.5 w-3.5" /> 目前里程
+                      <Gauge className="h-3.5 w-3.5" /> {t('currentMileage')}
                     </span>
                     <p className="text-base sm:text-lg font-extrabold font-mono text-foreground">
                       {convertDistance(Number(v.current_mileage || 0), distUnit).toLocaleString()} <span className="text-xs sm:text-sm font-normal text-muted-foreground">{distLabel}</span>
@@ -251,10 +264,10 @@ export default function VehiclesClient({ locale }: { locale: string }) {
                   </div>
                   <div className="space-y-0.5">
                     <span className="text-xs text-muted-foreground flex items-center gap-1">
-                      <Fuel className="h-3.5 w-3.5" /> 燃油種類
+                      <Fuel className="h-3.5 w-3.5" /> {t('fuelType')}
                     </span>
                     <p className="text-sm sm:text-base font-semibold text-foreground truncate">
-                      {v.fuel_type || '無鉛汽油'}
+                      {formatFuelLabel(v.fuel_type)}
                     </p>
                   </div>
                 </div>
@@ -263,14 +276,14 @@ export default function VehiclesClient({ locale }: { locale: string }) {
               <div className="pt-3 border-t border-border flex items-center justify-between text-xs sm:text-sm">
                 <span className="text-muted-foreground flex items-center gap-1">
                   <Calendar className="h-3.5 w-3.5" />
-                  建檔: {v.created_at ? v.created_at.split(' ')[0] : '-'}
+                  {t('createdAt')}{v.created_at ? v.created_at.split(' ')[0] : '-'}
                 </span>
                 <button
                   type="button"
                   onClick={() => handleOpenDetail(v)}
                   className="text-primary font-bold hover:underline cursor-pointer flex items-center gap-1 group/btn"
                 >
-                  <span>維護細節</span>
+                  <span>{t('detailsBtn')}</span>
                   <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover/btn:translate-x-0.5" />
                 </button>
               </div>
@@ -284,8 +297,8 @@ export default function VehiclesClient({ locale }: { locale: string }) {
           <div className="w-full max-w-lg max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-border bg-card p-6 sm:p-7 shadow-2xl space-y-6 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-xl font-bold text-foreground">登記新車輛</h3>
-                <p className="text-xs text-muted-foreground mt-0.5">建立專屬車籍，該車輛數據僅由您本人存取</p>
+                <h3 className="text-xl font-bold text-foreground">{t('registerModalTitle')}</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">{t('registerModalSubtitle')}</p>
               </div>
               <button
                 onClick={() => setShowModal(false)}
@@ -306,26 +319,26 @@ export default function VehiclesClient({ locale }: { locale: string }) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    車牌號碼 *
+                    {t('plateNumber')}
                   </label>
                   <input
                     type="text"
                     required
                     value={plateNumber}
                     onChange={(e) => setPlateNumber(e.target.value)}
-                    placeholder="例如: ABC-1234"
+                    placeholder={t('platePlaceholder')}
                     className="w-full px-3.5 py-2 rounded-xl border border-border bg-background text-foreground text-sm font-mono uppercase focus:ring-2 focus:ring-primary focus:outline-none"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    車輛暱稱
+                    {t('nickname')}
                   </label>
                   <input
                     type="text"
                     value={nickname}
                     onChange={(e) => setNickname(e.target.value)}
-                    placeholder="例如: 小銀 / 上班代步車"
+                    placeholder={t('nicknamePlaceholder')}
                     className="w-full px-3.5 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
                   />
                 </div>
@@ -334,25 +347,25 @@ export default function VehiclesClient({ locale }: { locale: string }) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    廠牌品牌
+                    {t('brand')}
                   </label>
                   <input
                     type="text"
                     value={brand}
                     onChange={(e) => setBrand(e.target.value)}
-                    placeholder="例如: Toyota / Honda"
+                    placeholder={t('brandPlaceholder')}
                     className="w-full px-3.5 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    車型型號
+                    {t('model')}
                   </label>
                   <input
                     type="text"
                     value={model}
                     onChange={(e) => setModel(e.target.value)}
-                    placeholder="例如: RAV4 / Civic"
+                    placeholder={t('modelPlaceholder')}
                     className="w-full px-3.5 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
                   />
                 </div>
@@ -361,31 +374,31 @@ export default function VehiclesClient({ locale }: { locale: string }) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    目前里程 (公里)
+                    {t('mileageWithUnit', { unit: distLabel })}
                   </label>
                   <input
                     type="number"
                     value={currentMileage}
                     onChange={(e) => setCurrentMileage(e.target.value)}
-                    placeholder="例如: 45000"
+                    placeholder={t('mileagePlaceholder')}
                     className="w-full px-3.5 py-2 rounded-xl border border-border bg-background text-foreground text-sm font-mono focus:ring-2 focus:ring-primary focus:outline-none"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    燃油類別
+                    {t('fuelCategory')}
                   </label>
                   <select
                     value={fuelType}
                     onChange={(e) => setFuelType(e.target.value)}
                     className="w-full px-3.5 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
                   >
-                    <option value="95無鉛汽油">95無鉛汽油</option>
-                    <option value="98無鉛汽油">98無鉛汽油</option>
-                    <option value="92無鉛汽油">92無鉛汽油</option>
-                    <option value="柴油">柴油</option>
-                    <option value="油電混合">油電混合</option>
-                    <option value="純電">純電</option>
+                    <option value="95無鉛汽油">{t('fuelTypes.95無鉛汽油')}</option>
+                    <option value="98無鉛汽油">{t('fuelTypes.98無鉛汽油')}</option>
+                    <option value="92無鉛汽油">{t('fuelTypes.92無鉛汽油')}</option>
+                    <option value="柴油">{t('fuelTypes.柴油')}</option>
+                    <option value="油電混合">{t('fuelTypes.油電混合')}</option>
+                    <option value="純電">{t('fuelTypes.純電')}</option>
                   </select>
                 </div>
               </div>
@@ -396,14 +409,14 @@ export default function VehiclesClient({ locale }: { locale: string }) {
                   onClick={() => setShowModal(false)}
                   className="px-4 py-2 rounded-xl border border-border text-xs font-bold text-muted-foreground hover:bg-muted transition-colors cursor-pointer"
                 >
-                  取消
+                  {tCommon('cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="px-5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold shadow-md shadow-primary/20 transition-all cursor-pointer disabled:opacity-50"
                 >
-                  {submitting ? '儲存中...' : '確認登記車輛'}
+                  {submitting ? tCommon('saving') : t('submitRegister')}
                 </button>
               </div>
             </form>
@@ -431,7 +444,7 @@ export default function VehiclesClient({ locale }: { locale: string }) {
                     </h3>
                   </div>
                   <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                    車籍詳細資訊檢視、里程資料維護與專屬履歷快速導覽
+                    {t('detailModalSubtitle')}
                   </p>
                 </div>
               </div>
@@ -446,7 +459,7 @@ export default function VehiclesClient({ locale }: { locale: string }) {
             {/* 專屬履歷快捷跳轉區 (Quick Access) */}
             <div className="space-y-2.5">
               <span className="text-xs sm:text-sm font-bold text-muted-foreground uppercase tracking-wider">
-                此車專屬履歷快捷查詢
+                {t('quickAccess')}
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <button
@@ -459,8 +472,8 @@ export default function VehiclesClient({ locale }: { locale: string }) {
                       <Wrench className="h-4 w-4" />
                     </div>
                     <div>
-                      <div className="text-sm font-bold text-foreground">保養工單</div>
-                      <div className="text-xs text-muted-foreground">歷次保養與細項</div>
+                      <div className="text-sm font-bold text-foreground">{t('quickMaintenanceTitle')}</div>
+                      <div className="text-xs text-muted-foreground">{t('quickMaintenanceDesc')}</div>
                     </div>
                   </div>
                   <ChevronRight className="h-4 w-4 text-muted-foreground group-hover/link:translate-x-0.5 transition-transform" />
@@ -476,8 +489,8 @@ export default function VehiclesClient({ locale }: { locale: string }) {
                       <Fuel className="h-4 w-4" />
                     </div>
                     <div>
-                      <div className="text-sm font-bold text-foreground">加油油耗</div>
-                      <div className="text-xs text-muted-foreground">油耗與油資花費</div>
+                      <div className="text-sm font-bold text-foreground">{t('quickRefuelingTitle')}</div>
+                      <div className="text-xs text-muted-foreground">{t('quickRefuelingDesc')}</div>
                     </div>
                   </div>
                   <ChevronRight className="h-4 w-4 text-muted-foreground group-hover/link:translate-x-0.5 transition-transform" />
@@ -493,8 +506,8 @@ export default function VehiclesClient({ locale }: { locale: string }) {
                       <Receipt className="h-4 w-4" />
                     </div>
                     <div>
-                      <div className="text-sm font-bold text-foreground">其他費用</div>
-                      <div className="text-xs text-muted-foreground">稅金/停車/保險</div>
+                      <div className="text-sm font-bold text-foreground">{t('quickExpensesTitle')}</div>
+                      <div className="text-xs text-muted-foreground">{t('quickExpensesDesc')}</div>
                     </div>
                   </div>
                   <ChevronRight className="h-4 w-4 text-muted-foreground group-hover/link:translate-x-0.5 transition-transform" />
@@ -522,33 +535,33 @@ export default function VehiclesClient({ locale }: { locale: string }) {
               <div className="flex items-center gap-2">
                 <Edit3 className="h-4 w-4 text-primary" />
                 <span className="text-xs font-bold text-foreground uppercase tracking-wider">
-                  修改與校正車籍資料
+                  {t('editSectionTitle')}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-muted-foreground">
-                    車輛暱稱 (例如: 白玉苦瓜)
+                    {t('editNickname')}
                   </label>
                   <input
                     type="text"
                     value={editNickname}
                     onChange={(e) => setEditNickname(e.target.value)}
-                    placeholder="自訂愛車暱稱"
+                    placeholder={t('editNicknamePlaceholder')}
                     className="w-full px-3.5 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none font-semibold"
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-muted-foreground">
-                    當前總里程 (km)
+                    {t('editMileageLabel', { unit: distLabel })}
                   </label>
                   <input
                     type="number"
                     value={editMileage}
                     onChange={(e) => setEditMileage(e.target.value)}
-                    placeholder="目前累積里程數"
+                    placeholder={t('editMileagePlaceholder')}
                     className="w-full px-3.5 py-2 rounded-xl border border-border bg-background text-foreground text-sm font-mono font-bold focus:ring-2 focus:ring-primary focus:outline-none"
                   />
                 </div>
@@ -557,26 +570,26 @@ export default function VehiclesClient({ locale }: { locale: string }) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-muted-foreground">
-                    車輛廠牌 (Brand)
+                    {t('editBrandLabel')}
                   </label>
                   <input
                     type="text"
                     value={editBrand}
                     onChange={(e) => setEditBrand(e.target.value)}
-                    placeholder="例如: Toyota"
+                    placeholder={t('editBrandPlaceholder')}
                     className="w-full px-3.5 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-muted-foreground">
-                    車型款式 (Model)
+                    {t('editModelLabel')}
                   </label>
                   <input
                     type="text"
                     value={editModel}
                     onChange={(e) => setEditModel(e.target.value)}
-                    placeholder="例如: RAV4"
+                    placeholder={t('editModelPlaceholder')}
                     className="w-full px-3.5 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
                   />
                 </div>
@@ -585,31 +598,31 @@ export default function VehiclesClient({ locale }: { locale: string }) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-muted-foreground">
-                    燃油類別
+                    {t('fuelCategory')}
                   </label>
                   <select
                     value={editFuelType}
                     onChange={(e) => setEditFuelType(e.target.value)}
                     className="w-full px-3.5 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
                   >
-                    <option value="95無鉛汽油">95無鉛汽油</option>
-                    <option value="98無鉛汽油">98無鉛汽油</option>
-                    <option value="92無鉛汽油">92無鉛汽油</option>
-                    <option value="柴油">柴油</option>
-                    <option value="油電混合">油電混合</option>
-                    <option value="純電">純電</option>
+                    <option value="95無鉛汽油">{t('fuelTypes.95無鉛汽油')}</option>
+                    <option value="98無鉛汽油">{t('fuelTypes.98無鉛汽油')}</option>
+                    <option value="92無鉛汽油">{t('fuelTypes.92無鉛汽油')}</option>
+                    <option value="柴油">{t('fuelTypes.柴油')}</option>
+                    <option value="油電混合">{t('fuelTypes.油電混合')}</option>
+                    <option value="純電">{t('fuelTypes.純電')}</option>
                   </select>
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-muted-foreground">
-                    排氣量 (c.c.)
+                    {t('displacementLabel')}
                   </label>
                   <input
                     type="text"
                     value={editDisplacement}
                     onChange={(e) => setEditDisplacement(e.target.value)}
-                    placeholder="例如: 1987"
+                    placeholder={t('displacementPlaceholder')}
                     className="w-full px-3.5 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
                   />
                 </div>
@@ -621,14 +634,14 @@ export default function VehiclesClient({ locale }: { locale: string }) {
                   onClick={() => setActiveVehicle(null)}
                   className="px-4 py-2 rounded-xl border border-border text-xs font-bold text-muted-foreground hover:bg-muted transition-colors cursor-pointer"
                 >
-                  關閉
+                  {tCommon('close')}
                 </button>
                 <button
                   type="submit"
                   disabled={updating}
                   className="px-5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold shadow-md shadow-primary/20 transition-all cursor-pointer disabled:opacity-50"
                 >
-                  {updating ? '儲存中...' : '儲存車籍修改'}
+                  {updating ? tCommon('saving') : t('saveUpdate')}
                 </button>
               </div>
             </form>

@@ -14,6 +14,8 @@ import { useViewport } from '@/components/ViewportProvider';
 
 export default function Navbar({ currentLocale }: { currentLocale: string }) {
   const t = useTranslations('nav');
+  const tCommon = useTranslations('common');
+  const tMembership = useTranslations('membership');
   const pathname = usePathname();
   const router = useRouter();
   const { deviceType, width, mounted: viewportMounted } = useViewport();
@@ -60,26 +62,27 @@ export default function Navbar({ currentLocale }: { currentLocale: string }) {
   };
 
   const navItems = [
-    { href: `/${currentLocale}/dashboard`, label: t('dashboard'), shortLabel: '總覽', icon: Activity },
-    { href: `/${currentLocale}/vehicles`, label: t('vehicles'), shortLabel: '愛車', icon: Car },
-    { href: `/${currentLocale}/maintenance`, label: t('maintenance'), shortLabel: '保養', icon: Wrench },
-    { href: `/${currentLocale}/refueling`, label: t('refueling'), shortLabel: '加油', icon: Fuel },
-    { href: `/${currentLocale}/expenses`, label: t('expenses'), shortLabel: '費用', icon: Receipt },
+    { href: `/${currentLocale}/dashboard`, label: t('dashboard'), shortLabel: t('short.dashboard'), icon: Activity },
+    { href: `/${currentLocale}/vehicles`, label: t('vehicles'), shortLabel: t('short.vehicles'), icon: Car },
+    { href: `/${currentLocale}/maintenance`, label: t('maintenance'), shortLabel: t('short.maintenance'), icon: Wrench },
+    { href: `/${currentLocale}/refueling`, label: t('refueling'), shortLabel: t('short.refueling'), icon: Fuel },
+    { href: `/${currentLocale}/expenses`, label: t('expenses'), shortLabel: t('short.expenses'), icon: Receipt },
   ];
 
   if (user?.role === 'admin') {
-    navItems.push({ href: `/${currentLocale}/admin`, label: t('admin'), shortLabel: '後台', icon: Shield });
+    navItems.push({ href: `/${currentLocale}/admin`, label: t('admin'), shortLabel: t('short.admin'), icon: Shield });
   }
 
   const tierInfo = user ? getEffectiveTierInfo(user.role, user.membership_tier) : null;
+  const tierBadgeText = tierInfo ? tMembership(`tiers.${tierInfo.id}.badgeText`) : '';
   const deviceLabel =
     deviceType === 'mobile'
-      ? '行動裝置版型'
+      ? t('device.mobile')
       : deviceType === 'tablet'
-      ? '平板自適應版型'
+      ? t('device.tablet')
       : deviceType === 'wide'
-      ? '寬螢幕桌面版型'
-      : '桌面標準版型';
+      ? t('device.wide')
+      : t('device.desktop');
 
   return (
     <>
@@ -94,7 +97,7 @@ export default function Navbar({ currentLocale }: { currentLocale: string }) {
                 <span className="text-base sm:text-xl font-black tracking-wider bg-gradient-to-r from-primary to-blue-400 bg-clip-text text-transparent">
                   CarVitals
                 </span>
-                <span className="hidden sm:block text-xs text-muted-foreground -mt-1 font-medium">Vehicle Manager</span>
+                <span className="hidden sm:block text-xs text-muted-foreground -mt-1 font-medium">{t('tagline')}</span>
               </div>
             </Link>
 
@@ -136,13 +139,13 @@ export default function Navbar({ currentLocale }: { currentLocale: string }) {
                         {user.username}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        {tierInfo?.badgeText}
+                        {tierBadgeText}
                       </span>
                     </div>
 
                     <Link
                       href={`/${currentLocale}/settings`}
-                      title="個人偏好與環境設定"
+                      title={t('accountSettings')}
                       className="p-2 rounded-lg border border-border bg-card hover:bg-primary/10 hover:text-primary hover:border-primary/30 text-muted-foreground transition-all flex items-center justify-center cursor-pointer"
                     >
                       <Settings className="h-4 w-4" />
@@ -150,7 +153,7 @@ export default function Navbar({ currentLocale }: { currentLocale: string }) {
 
                     <button
                       onClick={() => setShowChangePwd(true)}
-                      title="修改我的密碼"
+                      title={t('changePassword')}
                       className="p-2 rounded-lg border border-border bg-card hover:bg-primary/10 hover:text-primary hover:border-primary/30 text-muted-foreground transition-all flex items-center justify-center cursor-pointer"
                     >
                       <KeyRound className="h-4 w-4" />
@@ -158,7 +161,7 @@ export default function Navbar({ currentLocale }: { currentLocale: string }) {
 
                     <button
                       onClick={handleLogout}
-                      title="登出系統"
+                      title={t('logoutTooltip')}
                       className="p-2 rounded-lg border border-border bg-card hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30 text-muted-foreground transition-all flex items-center justify-center cursor-pointer"
                     >
                       <LogOut className="h-4 w-4" />
@@ -169,7 +172,7 @@ export default function Navbar({ currentLocale }: { currentLocale: string }) {
                   <button
                     type="button"
                     onClick={() => setMobileMenuOpen((v) => !v)}
-                    aria-label="開啟選單"
+                    aria-label={t('openMenu')}
                     className="sm:hidden p-2 rounded-lg border border-border bg-card hover:bg-muted text-foreground flex items-center justify-center cursor-pointer"
                   >
                     {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
@@ -181,7 +184,7 @@ export default function Navbar({ currentLocale }: { currentLocale: string }) {
                   className="flex items-center gap-1.5 py-1.5 px-3 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs sm:text-sm font-bold shadow-sm transition-all"
                 >
                   <LogIn className="h-3.5 w-3.5" />
-                  登入
+                  {tCommon('login')}
                 </Link>
               )
             )}
@@ -197,7 +200,7 @@ export default function Navbar({ currentLocale }: { currentLocale: string }) {
                   <UserCheck className="h-4 w-4 text-emerald-500" />
                   {user.username}
                 </div>
-                <div className="text-xs text-muted-foreground mt-0.5">{tierInfo?.badgeText}</div>
+                <div className="text-xs text-muted-foreground mt-0.5">{tierBadgeText}</div>
               </div>
               {viewportMounted && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 text-primary text-[11px] font-bold">
@@ -236,7 +239,7 @@ export default function Navbar({ currentLocale }: { currentLocale: string }) {
                 className="flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border border-border bg-background text-xs font-bold text-foreground"
               >
                 <Settings className="h-4 w-4 text-primary" />
-                個人設定
+                {t('personalSettings')}
               </Link>
               <button
                 type="button"
@@ -247,7 +250,7 @@ export default function Navbar({ currentLocale }: { currentLocale: string }) {
                 className="flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border border-border bg-background text-xs font-bold text-foreground cursor-pointer"
               >
                 <KeyRound className="h-4 w-4 text-amber-500" />
-                修改密碼
+                {t('changePasswordShort')}
               </button>
               <button
                 type="button"
@@ -258,7 +261,7 @@ export default function Navbar({ currentLocale }: { currentLocale: string }) {
                 className="flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border border-destructive/30 bg-destructive/10 text-xs font-bold text-destructive cursor-pointer"
               >
                 <LogOut className="h-4 w-4" />
-                登出
+                {tCommon('logout')}
               </button>
             </div>
           </div>
@@ -268,7 +271,7 @@ export default function Navbar({ currentLocale }: { currentLocale: string }) {
       {/* 行動裝置底部固定快捷導覽列 (< 768px 顯示) */}
       {!loading && user && (
         <nav
-          aria-label="行動裝置快捷導覽"
+          aria-label={t('mobileNavAria')}
           className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border bg-card/95 backdrop-blur-lg pb-safe shadow-[0_-4px_20px_rgba(0,0,0,0.12)]"
         >
           <div className="flex items-center justify-around px-1 pt-1.5 pb-1">

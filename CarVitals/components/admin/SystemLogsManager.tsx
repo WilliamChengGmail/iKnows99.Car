@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import {
   ScrollText,
   AlertTriangle,
@@ -55,6 +56,8 @@ export default function SystemLogsManager({
 }: {
   onStatsUpdated?: (unresolvedCount: number) => void;
 }) {
+  const t = useTranslations('admin.logs');
+  const tCommon = useTranslations('common');
   const [logs, setLogs] = useState<SystemLogRow[]>([]);
   const [total, setTotal] = useState(0);
   const [stats, setStats] = useState<LogStats>({
@@ -97,7 +100,7 @@ export default function SystemLogsManager({
       });
       const res = await fetch(`/api/admin/logs?${params.toString()}`);
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '讀取日誌失敗');
+      if (!res.ok) throw new Error(data.error || t('loadError'));
 
       setLogs(data.logs || []);
       setTotal(Number(data.total || 0));
@@ -108,11 +111,11 @@ export default function SystemLogsManager({
         }
       }
     } catch (err: any) {
-      setErrorMsg(err.message || '載入日誌失敗');
+      setErrorMsg(err.message || t('loadError'));
     } finally {
       setLoading(false);
     }
-  }, [viewMode, levelFilter, sourceFilter, resolvedFilter, searchTerm, page, onStatsUpdated]);
+  }, [viewMode, levelFilter, sourceFilter, resolvedFilter, searchTerm, page, onStatsUpdated, t]);
 
   useEffect(() => {
     fetchLogs();
@@ -131,8 +134,8 @@ export default function SystemLogsManager({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '更新狀態失敗');
-      setFeedback(data.message || '已更新追蹤狀態');
+      if (!res.ok) throw new Error(data.error || t('updateError'));
+      setFeedback(data.message || t('updatedStatus'));
       setActiveLog(null);
       setResolveNote('');
       await fetchLogs();
@@ -144,18 +147,18 @@ export default function SystemLogsManager({
   };
 
   const handleResolveAll = async () => {
-    if (!confirm('確定要將目前所有未處理的異常與警示紀錄標記為「已解決」嗎？')) return;
+    if (!confirm(t('confirmResolveAll'))) return;
     try {
       const res = await fetch('/api/admin/logs', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'resolve_all_anomalies',
-          resolve_note: '管理員於後台批次確認結案',
+          resolve_note: t('confirmResolveAllNote'),
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '批次結案失敗');
+      if (!res.ok) throw new Error(data.error || t('resolveAllError'));
       setFeedback(data.message);
       await fetchLogs();
     } catch (err: any) {
@@ -164,13 +167,13 @@ export default function SystemLogsManager({
   };
 
   const handlePruneResolved = async () => {
-    if (!confirm('確定清除 7 天前所有「已解決」之歷史日誌以釋放資料庫空間嗎？')) return;
+    if (!confirm(t('confirmPrune'))) return;
     try {
       const res = await fetch('/api/admin/logs?mode=prune_resolved', {
         method: 'DELETE',
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '清理失敗');
+      if (!res.ok) throw new Error(data.error || t('pruneError'));
       setFeedback(data.message);
       await fetchLogs();
     } catch (err: any) {
@@ -210,7 +213,7 @@ export default function SystemLogsManager({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-5 rounded-2xl border border-border bg-card shadow-sm flex items-center justify-between">
           <div className="space-y-1">
-            <p className="text-xs font-semibold text-muted-foreground uppercase">待處理異常數</p>
+            <p className="text-xs font-semibold text-muted-foreground uppercase">{t('kpiUnresolved')}</p>
             <p
               className={`text-3xl font-black ${
                 stats.unresolvedAnomalies > 0 ? 'text-destructive' : 'text-emerald-500'
@@ -218,7 +221,7 @@ export default function SystemLogsManager({
             >
               {stats.unresolvedAnomalies}
             </p>
-            <p className="text-xs text-muted-foreground">尚未結案之警示／錯誤／資安</p>
+            <p className="text-xs text-muted-foreground">{t('kpiUnresolvedDesc')}</p>
           </div>
           <div
             className={`h-12 w-12 rounded-xl flex items-center justify-center ${
@@ -233,9 +236,9 @@ export default function SystemLogsManager({
 
         <div className="p-5 rounded-2xl border border-border bg-card shadow-sm flex items-center justify-between">
           <div className="space-y-1">
-            <p className="text-xs font-semibold text-muted-foreground uppercase">近 24h 系統錯誤</p>
+            <p className="text-xs font-semibold text-muted-foreground uppercase">{t('kpiErrors24h')}</p>
             <p className="text-3xl font-black text-foreground">{stats.errors24h}</p>
-            <p className="text-xs text-muted-foreground">ERROR / CRITICAL 例外事件</p>
+            <p className="text-xs text-muted-foreground">{t('kpiErrors24hDesc')}</p>
           </div>
           <div className="h-12 w-12 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center">
             <Bug className="h-6 w-6" />
@@ -244,9 +247,9 @@ export default function SystemLogsManager({
 
         <div className="p-5 rounded-2xl border border-border bg-card shadow-sm flex items-center justify-between">
           <div className="space-y-1">
-            <p className="text-xs font-semibold text-muted-foreground uppercase">近 24h 資安攔截</p>
+            <p className="text-xs font-semibold text-muted-foreground uppercase">{t('kpiSecurity24h')}</p>
             <p className="text-3xl font-black text-purple-500">{stats.security24h}</p>
-            <p className="text-xs text-muted-foreground">未授權 401 / 越權 403 / 登入失敗</p>
+            <p className="text-xs text-muted-foreground">{t('kpiSecurity24hDesc')}</p>
           </div>
           <div className="h-12 w-12 rounded-xl bg-purple-500/10 text-purple-500 flex items-center justify-center">
             <ShieldAlert className="h-6 w-6" />
@@ -255,10 +258,10 @@ export default function SystemLogsManager({
 
         <div className="p-5 rounded-2xl border border-border bg-card shadow-sm flex items-center justify-between">
           <div className="space-y-1">
-            <p className="text-xs font-semibold text-muted-foreground uppercase">累積系統日誌總數</p>
+            <p className="text-xs font-semibold text-muted-foreground uppercase">{t('kpiTotalLogs')}</p>
             <p className="text-3xl font-black text-foreground">{stats.totalLogs.toLocaleString()}</p>
             <p className="text-xs text-muted-foreground">
-              前端未處理崩潰：{stats.unresolvedClientErrors} 筆
+              {t('kpiClientErrors', { count: stats.unresolvedClientErrors })}
             </p>
           </div>
           <div className="h-12 w-12 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center">
@@ -284,7 +287,7 @@ export default function SystemLogsManager({
               }`}
             >
               <AlertTriangle className="h-4 w-4" />
-              僅檢視異常與安全警示
+              {t('viewAnomalies')}
               {stats.unresolvedAnomalies > 0 && (
                 <span className="px-1.5 py-0.5 rounded-full bg-destructive text-destructive-foreground text-[11px] font-black">
                   {stats.unresolvedAnomalies}
@@ -304,7 +307,7 @@ export default function SystemLogsManager({
               }`}
             >
               <ScrollText className="h-4 w-4" />
-              完整網站操作 Log
+              {t('viewAll')}
             </button>
           </div>
 
@@ -315,7 +318,7 @@ export default function SystemLogsManager({
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-background hover:bg-muted text-xs sm:text-sm font-semibold cursor-pointer"
             >
               <RefreshCw className="h-4 w-4" />
-              重新整理
+              {tCommon('refresh')}
             </button>
             {stats.unresolvedAnomalies > 0 && (
               <button
@@ -324,7 +327,7 @@ export default function SystemLogsManager({
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm font-bold cursor-pointer"
               >
                 <CheckCheck className="h-4 w-4" />
-                全部異常標記已解決
+                {t('resolveAllBtn')}
               </button>
             )}
             <button
@@ -333,7 +336,7 @@ export default function SystemLogsManager({
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-background hover:bg-muted text-xs sm:text-sm font-semibold cursor-pointer"
             >
               <Download className="h-4 w-4" />
-              匯出 JSON
+              {t('exportJsonBtn')}
             </button>
             <button
               type="button"
@@ -341,7 +344,7 @@ export default function SystemLogsManager({
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-background hover:bg-destructive/10 hover:text-destructive text-xs sm:text-sm font-semibold cursor-pointer"
             >
               <Trash2 className="h-4 w-4" />
-              清理 7 天前已結案日誌
+              {t('pruneBtn')}
             </button>
           </div>
         </div>
@@ -357,7 +360,7 @@ export default function SystemLogsManager({
                 setSearchTerm(e.target.value);
                 setPage(1);
               }}
-              placeholder="搜尋動作、路徑、訊息、帳號、IP..."
+              placeholder={t('searchPlaceholder')}
               className="w-full pl-9 pr-3 py-2 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
             />
           </div>
@@ -370,12 +373,12 @@ export default function SystemLogsManager({
             }}
             className="px-3 py-2 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
           >
-            <option value="ALL">等級：全部</option>
-            <option value="CRITICAL">CRITICAL（嚴重崩潰）</option>
-            <option value="ERROR">ERROR（系統錯誤）</option>
-            <option value="SECURITY">SECURITY（安全攔截）</option>
-            <option value="WARN">WARN（驗證警告）</option>
-            <option value="INFO">INFO（一般操作軌跡）</option>
+            <option value="ALL">{t('levelAll')}</option>
+            <option value="CRITICAL">{t('levelCritical')}</option>
+            <option value="ERROR">{t('levelError')}</option>
+            <option value="SECURITY">{t('levelSecurity')}</option>
+            <option value="WARN">{t('levelWarn')}</option>
+            <option value="INFO">{t('levelInfo')}</option>
           </select>
 
           <select
@@ -386,11 +389,11 @@ export default function SystemLogsManager({
             }}
             className="px-3 py-2 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
           >
-            <option value="all">來源端：全部</option>
-            <option value="api">後端 API</option>
-            <option value="client">前端瀏覽器異常</option>
-            <option value="auth">驗證授權模組</option>
-            <option value="system">系統維運排程</option>
+            <option value="all">{t('sourceAll')}</option>
+            <option value="api">{t('sourceApi')}</option>
+            <option value="client">{t('sourceClient')}</option>
+            <option value="auth">{t('sourceAuth')}</option>
+            <option value="system">{t('sourceSystem')}</option>
           </select>
 
           <select
@@ -401,9 +404,9 @@ export default function SystemLogsManager({
             }}
             className="px-3 py-2 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
           >
-            <option value="all">處理狀態：全部</option>
-            <option value="unresolved">僅看未處理異常</option>
-            <option value="resolved">僅看已解決／歸檔</option>
+            <option value="all">{t('resolvedAll')}</option>
+            <option value="unresolved">{t('resolvedOnlyUnresolved')}</option>
+            <option value="resolved">{t('resolvedOnlyResolved')}</option>
           </select>
         </div>
       </div>
@@ -429,14 +432,14 @@ export default function SystemLogsManager({
       {/* 3. 日誌清單表格 */}
       <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
         {loading ? (
-          <div className="p-12 text-center text-sm text-muted-foreground">正在載入系統日誌...</div>
+          <div className="p-12 text-center text-sm text-muted-foreground">{t('loading')}</div>
         ) : logs.length === 0 ? (
           <div className="p-12 text-center space-y-2 text-muted-foreground">
             <CheckCircle2 className="h-10 w-10 mx-auto text-emerald-500/50" />
             <p className="font-bold text-foreground">
-              {viewMode === 'anomalies' ? '目前查無符合條件的異常紀錄' : '目前查無日誌紀錄'}
+              {viewMode === 'anomalies' ? t('emptyAnomalies') : t('emptyAll')}
             </p>
-            <p className="text-xs sm:text-sm">可切換至「完整網站操作 Log」或調整上方篩選條件</p>
+            <p className="text-xs sm:text-sm">{t('emptyHint')}</p>
           </div>
         ) : (
           <>
@@ -463,16 +466,16 @@ export default function SystemLogsManager({
                       <span className="text-xs font-mono text-muted-foreground">{row.created_at}</span>
                     </div>
                     {Number(row.is_resolved) === 1 ? (
-                      <span className="text-xs font-bold text-emerald-500 shrink-0">已處理</span>
+                      <span className="text-xs font-bold text-emerald-500 shrink-0">{t('statusResolved')}</span>
                     ) : (
-                      <span className="text-xs font-bold text-destructive shrink-0">待處理</span>
+                      <span className="text-xs font-bold text-destructive shrink-0">{t('statusPending')}</span>
                     )}
                   </div>
 
                   <div>
                     <div className="font-bold text-foreground text-sm">{row.action}</div>
                     <div className="text-xs font-mono text-muted-foreground truncate mt-0.5">
-                      {row.method || 'SYS'} {row.path || row.target} ({row.status_code}) · {row.username || 'anonymous'}
+                      {row.method || 'SYS'} {row.path || row.target} ({row.status_code}) · {row.username || tCommon('anonymous')}
                     </div>
                   </div>
 
@@ -485,13 +488,13 @@ export default function SystemLogsManager({
               <table className="w-full text-left text-sm sm:text-[15px]">
               <thead className="bg-muted/50 border-b border-border text-xs sm:text-sm uppercase text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-3.5 font-bold whitespace-nowrap">時間 / 來源</th>
-                  <th className="px-4 py-3.5 font-bold whitespace-nowrap">等級</th>
-                  <th className="px-4 py-3.5 font-bold whitespace-nowrap">帳號 / IP</th>
-                  <th className="px-4 py-3.5 font-bold">動作與端點路徑</th>
-                  <th className="px-4 py-3.5 font-bold">詳細訊息摘要</th>
-                  <th className="px-4 py-3.5 font-bold text-center whitespace-nowrap">狀態</th>
-                  <th className="px-4 py-3.5 font-bold text-right whitespace-nowrap">操作</th>
+                  <th className="px-4 py-3.5 font-bold whitespace-nowrap">{t('colTimeSource')}</th>
+                  <th className="px-4 py-3.5 font-bold whitespace-nowrap">{t('colLevel')}</th>
+                  <th className="px-4 py-3.5 font-bold whitespace-nowrap">{t('colAccountIp')}</th>
+                  <th className="px-4 py-3.5 font-bold">{t('colActionPath')}</th>
+                  <th className="px-4 py-3.5 font-bold">{t('colDetail')}</th>
+                  <th className="px-4 py-3.5 font-bold text-center whitespace-nowrap">{t('colStatus')}</th>
+                  <th className="px-4 py-3.5 font-bold text-right whitespace-nowrap">{tCommon('actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -535,7 +538,7 @@ export default function SystemLogsManager({
 
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <div className="font-semibold text-foreground text-xs sm:text-sm">
-                          {row.username || 'anonymous'}
+                          {row.username || tCommon('anonymous')}
                         </div>
                         <div className="text-[11px] font-mono text-muted-foreground">
                           {row.ip_address || '--'}
@@ -573,7 +576,7 @@ export default function SystemLogsManager({
                         </p>
                         {row.stack_trace && (
                           <span className="text-[11px] text-destructive font-semibold">
-                            含堆疊追蹤 (點擊檢視)
+                            {t('hasStackTrace')}
                           </span>
                         )}
                       </td>
@@ -582,12 +585,12 @@ export default function SystemLogsManager({
                         {Number(row.is_resolved) === 1 ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                             <CheckCircle2 className="h-3.5 w-3.5" />
-                            已處理
+                            {t('statusResolved')}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-destructive/10 text-destructive">
                             <Clock className="h-3.5 w-3.5" />
-                            待處理
+                            {t('statusPending')}
                           </span>
                         )}
                       </td>
@@ -603,7 +606,7 @@ export default function SystemLogsManager({
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border hover:bg-muted text-xs font-semibold cursor-pointer"
                         >
                           <Eye className="h-3.5 w-3.5" />
-                          詳情
+                          {tCommon('details')}
                         </button>
                       </td>
                     </tr>
@@ -619,7 +622,7 @@ export default function SystemLogsManager({
         {total > 0 && (
           <div className="px-4 py-3 border-t border-border flex items-center justify-between text-xs sm:text-sm text-muted-foreground">
             <span>
-              第 {page} / {totalPages} 頁（共 {total.toLocaleString()} 筆）
+              {tCommon('pageInfo', { page, totalPages, total: total.toLocaleString() })}
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -628,7 +631,7 @@ export default function SystemLogsManager({
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 className="px-3 py-1 rounded-lg border border-border hover:bg-muted disabled:opacity-40 cursor-pointer"
               >
-                上一頁
+                {tCommon('prevPage')}
               </button>
               <button
                 type="button"
@@ -636,7 +639,7 @@ export default function SystemLogsManager({
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 className="px-3 py-1 rounded-lg border border-border hover:bg-muted disabled:opacity-40 cursor-pointer"
               >
-                下一頁
+                {tCommon('nextPage')}
               </button>
             </div>
           </div>
@@ -680,34 +683,34 @@ export default function SystemLogsManager({
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs sm:text-sm">
               <div className="p-3 rounded-xl bg-muted/40 border border-border">
-                <div className="text-muted-foreground text-xs">操作帳號</div>
-                <div className="font-bold text-foreground mt-0.5">{activeLog.username || 'anonymous'}</div>
+                <div className="text-muted-foreground text-xs">{t('modal.account')}</div>
+                <div className="font-bold text-foreground mt-0.5">{activeLog.username || tCommon('anonymous')}</div>
               </div>
               <div className="p-3 rounded-xl bg-muted/40 border border-border">
-                <div className="text-muted-foreground text-xs">來源與狀態</div>
+                <div className="text-muted-foreground text-xs">{t('modal.sourceStatus')}</div>
                 <div className="font-bold font-mono text-foreground mt-0.5">
                   {activeLog.source} · {activeLog.method} {activeLog.status_code}
                 </div>
               </div>
               <div className="p-3 rounded-xl bg-muted/40 border border-border">
-                <div className="text-muted-foreground text-xs">來源 IP 位址</div>
+                <div className="text-muted-foreground text-xs">{t('modal.ipAddress')}</div>
                 <div className="font-mono font-bold text-foreground mt-0.5">{activeLog.ip_address || '--'}</div>
               </div>
               <div className="p-3 rounded-xl bg-muted/40 border border-border">
-                <div className="text-muted-foreground text-xs">執行耗時</div>
+                <div className="text-muted-foreground text-xs">{t('modal.duration')}</div>
                 <div className="font-mono font-bold text-foreground mt-0.5">{activeLog.duration_ms} ms</div>
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-xs font-bold text-muted-foreground uppercase">請求路徑與目標資源</div>
+              <div className="text-xs font-bold text-muted-foreground uppercase">{t('modal.path')}</div>
               <div className="p-3 rounded-xl bg-muted/30 border border-border font-mono text-xs sm:text-sm text-foreground break-all">
                 {activeLog.path || activeLog.target || '--'}
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-xs font-bold text-muted-foreground uppercase">訊息明細 (Detail)</div>
+              <div className="text-xs font-bold text-muted-foreground uppercase">{t('modal.detail')}</div>
               <div className="p-3.5 rounded-xl bg-muted/30 border border-border text-sm text-foreground whitespace-pre-wrap break-words">
                 {activeLog.detail || '--'}
               </div>
@@ -715,7 +718,7 @@ export default function SystemLogsManager({
 
             {activeLog.stack_trace && (
               <div className="space-y-1.5">
-                <div className="text-xs font-bold text-destructive uppercase">錯誤堆疊追蹤 (Stack Trace)</div>
+                <div className="text-xs font-bold text-destructive uppercase">{t('modal.stackTrace')}</div>
                 <pre className="p-3.5 rounded-xl bg-black/90 text-emerald-300 border border-border text-xs font-mono overflow-x-auto max-h-60 whitespace-pre-wrap">
                   {activeLog.stack_trace}
                 </pre>
@@ -724,7 +727,7 @@ export default function SystemLogsManager({
 
             {activeLog.user_agent && (
               <div className="space-y-1">
-                <div className="text-xs font-bold text-muted-foreground uppercase">瀏覽器 / User-Agent</div>
+                <div className="text-xs font-bold text-muted-foreground uppercase">{t('modal.userAgent')}</div>
                 <div className="p-2.5 rounded-xl bg-muted/20 border border-border text-xs font-mono text-muted-foreground break-all">
                   {activeLog.user_agent}
                 </div>
@@ -735,11 +738,11 @@ export default function SystemLogsManager({
             <div className="pt-3 border-t border-border space-y-3">
               <div className="flex items-center justify-between">
                 <label className="text-xs sm:text-sm font-bold text-foreground">
-                  異常追蹤處置備註
+                  {t('modal.resolveNoteLabel')}
                 </label>
                 {activeLog.resolved_by && (
                   <span className="text-xs text-muted-foreground">
-                    由 <strong>{activeLog.resolved_by}</strong> 於 {activeLog.resolved_at} 處理
+                    {t('modal.resolvedByAt', { user: activeLog.resolved_by, time: activeLog.resolved_at || '' })}
                   </span>
                 )}
               </div>
@@ -747,7 +750,7 @@ export default function SystemLogsManager({
                 rows={2}
                 value={resolveNote}
                 onChange={(e) => setResolveNote(e.target.value)}
-                placeholder="記錄排查結果或修復說明（選填）..."
+                placeholder={t('modal.resolvePlaceholder')}
                 className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
               <div className="flex items-center justify-end gap-2">
@@ -758,7 +761,7 @@ export default function SystemLogsManager({
                     onClick={() => handleResolveSingle(activeLog, 0)}
                     className="px-4 py-2 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300 text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-50"
                   >
-                    重新開啟為未處理
+                    {t('modal.reopenBtn')}
                   </button>
                 ) : (
                   <button
@@ -767,7 +770,7 @@ export default function SystemLogsManager({
                     onClick={() => handleResolveSingle(activeLog, 1)}
                     className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-50"
                   >
-                    標記為已解決
+                    {t('modal.markResolvedBtn')}
                   </button>
                 )}
               </div>

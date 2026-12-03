@@ -14,6 +14,7 @@ import {
   Tooltip,
 } from 'recharts';
 import { PieChart as PieIcon, BarChart3 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { usePreferences } from '@/components/PreferencesProvider';
 import { useViewport } from '@/components/ViewportProvider';
 import { formatCurrency, getCurrencySymbol } from '@/lib/preferences';
@@ -35,6 +36,17 @@ interface ExpenseChartRecord {
   total_amount: number;
 }
 
+const KNOWN_CATEGORIES = new Set([
+  '其他',
+  '美容洗車',
+  '停車費',
+  '過路通行費',
+  '保險規費',
+  '稅金規費',
+  '改裝配件',
+  '違規罰單',
+]);
+
 export default function ExpenseCharts({
   records,
   categoryTotals,
@@ -44,6 +56,8 @@ export default function ExpenseCharts({
   categoryTotals: Record<string, number>;
   totalSpent: number;
 }) {
+  const t = useTranslations('expenses');
+  const tCharts = useTranslations('expenses.charts');
   const { preferences } = usePreferences();
   const { isMobile } = useViewport();
   const currency = preferences.currency;
@@ -51,8 +65,8 @@ export default function ExpenseCharts({
 
   const { pieData, yearlyData } = useMemo(() => {
     const pie = Object.entries(categoryTotals)
-      .map(([name, value], idx) => ({
-        name,
+      .map(([rawName, value], idx) => ({
+        name: KNOWN_CATEGORIES.has(rawName) ? t(`categories.${rawName}` as any) : rawName,
         value: Math.round(Number(value) || 0),
         color: PALETTE[idx % PALETTE.length],
       }))
@@ -71,7 +85,7 @@ export default function ExpenseCharts({
       .sort((a, b) => a.year.localeCompare(b.year));
 
     return { pieData: pie, yearlyData: yearly };
-  }, [records, categoryTotals]);
+  }, [records, categoryTotals, t]);
 
   if (pieData.length === 0 && yearlyData.length === 0) {
     return null;
@@ -84,10 +98,10 @@ export default function ExpenseCharts({
         <div>
           <h3 className="text-base font-black text-foreground flex items-center gap-2">
             <BarChart3 className="h-4 w-4 text-primary" />
-            歷年其他費用支出趨勢
+            {tCharts('yearlyTitle')}
           </h3>
           <p className="text-xs text-muted-foreground mt-0.5">
-            各年度規費、保險、停車與雜項合計金額
+            {tCharts('yearlySubtitle')}
           </p>
         </div>
 
@@ -116,9 +130,9 @@ export default function ExpenseCharts({
                   color: 'hsl(var(--foreground))',
                   fontSize: '12px',
                 }}
-                formatter={(value: any) => [formatCurrency(Number(value), currency), '年度費用']}
+                formatter={(value: any) => [formatCurrency(Number(value), currency), tCharts('yearlyTooltip')]}
               />
-              <Bar dataKey="amount" name="年度支出" fill="#8b5cf6" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="amount" name={tCharts('yearlySeries')} fill="#8b5cf6" radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -129,10 +143,10 @@ export default function ExpenseCharts({
         <div>
           <h3 className="text-base font-black text-foreground flex items-center gap-2">
             <PieIcon className="h-4 w-4 text-primary" />
-            各類費用佔比視覺分析
+            {tCharts('pieTitle')}
           </h3>
           <p className="text-xs text-muted-foreground mt-0.5">
-            共計 {pieData.length} 個費用類別，總額 {formatCurrency(totalSpent, currency)}
+            {tCharts('pieSubtitle', { count: pieData.length, total: formatCurrency(totalSpent, currency) })}
           </p>
         </div>
 

@@ -14,6 +14,7 @@ import {
   ReferenceLine,
 } from 'recharts';
 import { TrendingUp, Fuel } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { usePreferences } from '@/components/PreferencesProvider';
 import { useViewport } from '@/components/ViewportProvider';
 import {
@@ -38,6 +39,7 @@ export default function RefuelingCharts({
   records: RefuelChartRecord[];
   avgEfficiency: number;
 }) {
+  const t = useTranslations('refueling.charts');
   const { preferences } = usePreferences();
   const { isMobile } = useViewport();
   const ecoUnit = preferences.fuelEconomyUnit;
@@ -85,10 +87,10 @@ export default function RefuelingCharts({
             <div>
               <h3 className="text-base font-black text-foreground flex items-center gap-2">
                 <TrendingUp className="h-4 w-4 text-emerald-500" />
-                油耗表現趨勢 ({ecoLabel})
+                {t('efficiencyTitle', { unit: ecoLabel })}
               </h3>
               <p className="text-xs text-muted-foreground mt-0.5">
-                最近 {efficiencySeries.length} 次有效區間油耗變化（虛線為平均值 {convertedAvg} {ecoLabel}）
+                {t('efficiencySubtitle', { count: efficiencySeries.length, avg: convertedAvg, unit: ecoLabel })}
               </p>
             </div>
           </div>
@@ -124,7 +126,7 @@ export default function RefuelingCharts({
                     color: 'hsl(var(--foreground))',
                     fontSize: '12px',
                   }}
-                  formatter={(value: any) => [`${value} ${ecoLabel}`, '區間油耗']}
+                  formatter={(value: any) => [`${value} ${ecoLabel}`, t('efficiencySeriesName')]}
                 />
                 {convertedAvg > 0 && (
                   <ReferenceLine
@@ -155,10 +157,10 @@ export default function RefuelingCharts({
             <div>
               <h3 className="text-base font-black text-foreground flex items-center gap-2">
                 <Fuel className="h-4 w-4 text-amber-500" />
-                每公升油價走勢 ({currencySymbol}/L)
+                {t('priceTitle', { symbol: currencySymbol })}
               </h3>
               <p className="text-xs text-muted-foreground mt-0.5">
-                最近 {priceSeries.length} 次加油單價與單筆油資變化
+                {t('priceSubtitle', { count: priceSeries.length })}
               </p>
             </div>
           </div>
@@ -189,7 +191,7 @@ export default function RefuelingCharts({
                     color: 'hsl(var(--foreground))',
                     fontSize: '12px',
                   }}
-                  formatter={(value: any) => [`${currencySymbol} ${value} /L`, '油品單價']}
+                  formatter={(value: any) => [`${currencySymbol} ${value} /L`, t('priceSeriesName')]}
                 />
                 <Line
                   type="monotone"

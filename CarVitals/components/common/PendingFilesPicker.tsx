@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { Camera, X } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { formatFileSize } from '@/lib/image-compress';
 import { usePreferences } from '@/components/PreferencesProvider';
 import UploadPermissionNotice from './UploadPermissionNotice';
@@ -20,11 +21,15 @@ interface PendingFilesPickerProps {
 export default function PendingFilesPicker({
   files,
   onChange,
-  label = '附加單據照片（選填，將自動壓縮上傳）',
-  placeholder = '點擊選取單據或施工照片（可多選）',
+  label,
+  placeholder,
 }: PendingFilesPickerProps) {
+  const t = useTranslations('attachments');
   const { canUpload, loaded } = usePreferences();
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const effectiveLabel = label || t('pendingDefaultLabel');
+  const effectivePlaceholder = placeholder || t('pendingDefaultPlaceholder');
 
   const previews = useMemo(
     () => files.map((file) => ({ file, url: URL.createObjectURL(file) })),
@@ -42,7 +47,7 @@ export default function PendingFilesPicker({
       <div className="space-y-2">
         <label className="text-xs sm:text-sm font-bold text-muted-foreground flex items-center gap-1.5">
           <Camera className="h-4 w-4 text-muted-foreground" />
-          {label}
+          {effectiveLabel}
         </label>
         <UploadPermissionNotice compact />
       </div>
@@ -65,7 +70,7 @@ export default function PendingFilesPicker({
     <div className="space-y-2">
       <label className="text-xs sm:text-sm font-bold text-muted-foreground flex items-center gap-1.5">
         <Camera className="h-4 w-4 text-primary" />
-        {label}
+        {effectiveLabel}
       </label>
 
       <div
@@ -82,11 +87,11 @@ export default function PendingFilesPicker({
       >
         <span className="text-xs sm:text-sm text-muted-foreground">
           {files.length > 0
-            ? `已選取 ${files.length} 張照片，將於儲存後自動上傳`
-            : placeholder}
+            ? t('selectedCount', { count: files.length })
+            : effectivePlaceholder}
         </span>
         <span className="px-3 py-1 rounded-lg bg-muted text-foreground font-bold text-xs shrink-0">
-          選擇照片
+          {t('choosePhotos')}
         </span>
         <input
           ref={inputRef}
@@ -122,7 +127,7 @@ export default function PendingFilesPicker({
               </div>
               <button
                 type="button"
-                title="移除照片"
+                title={t('removePhoto')}
                 onClick={() => onChange(files.filter((_, i) => i !== idx))}
                 className="absolute top-1 right-1 p-1 rounded-full bg-black/70 text-white hover:bg-destructive transition-colors cursor-pointer"
               >

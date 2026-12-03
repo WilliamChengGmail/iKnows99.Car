@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { useTheme } from 'next-themes';
 import { usePathname } from 'next/navigation';
+import { useLocale } from 'next-intl';
 import {
   ACCENT_THEME_MAP,
   DEFAULT_PREFERENCES,
@@ -47,6 +48,13 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   const [syncedInitialTheme, setSyncedInitialTheme] = useState(false);
   const { setTheme, resolvedTheme } = useTheme();
   const pathname = usePathname();
+  const activeLocale = useLocale();
+
+  useEffect(() => {
+    if (activeLocale) {
+      document.documentElement.lang = activeLocale;
+    }
+  }, [activeLocale]);
 
   const refreshPreferences = useCallback(async () => {
     try {

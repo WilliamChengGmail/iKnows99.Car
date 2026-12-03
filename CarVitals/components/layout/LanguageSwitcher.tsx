@@ -7,18 +7,38 @@ import { usePreferences } from '@/components/PreferencesProvider';
 export default function LanguageSwitcher({ currentLocale }: { currentLocale: string }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { preferences, applyPreferences } = usePreferences();
+  const { preferences, account, applyPreferences } = usePreferences();
 
   const handleLocaleChange = (newLocale: string) => {
     if (newLocale === currentLocale) return;
+
+    document.cookie = `NEXT_LOCALE=${newLocale}; path=/; max-age=31536000; SameSite=Lax`;
     applyPreferences({ ...preferences, locale: newLocale });
-    fetch('/api/user/preferences', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ preferences: { locale: newLocale } }),
-    }).catch(() => {});
-    const newPath = pathname.replace(`/${currentLocale}`, `/${newLocale}`);
-    router.push(newPath || `/${newLocale}`);
+
+    if (account) {
+      try {
+        sessionStorage.removeItem('carvitals_preferred_locale');
+      } catch {}
+      fetch('/api/user/preferences', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ preferences: { locale: newLocale } }),
+      }).catch(() => {});
+    } else {
+      try {
+        sessionStorage.setItem('carvitals_preferred_locale', newLocale);
+      } catch {}
+    }
+
+    const localePattern = new RegExp(`^/${currentLocale}(?=/|$)`);
+    const replacedPath = localePattern.test(pathname)
+      ? pathname.replace(localePattern, `/${newLocale}`)
+      : `/${newLocale}${pathname.startsWith('/') ? pathname : `/${pathname}`}`;
+    const query = typeof window !== 'undefined' ? window.location.search : '';
+    const targetUrl = query ? `${replacedPath}${query}` : replacedPath;
+
+    router.push(targetUrl || `/${newLocale}`);
+    router.refresh();
   };
 
   return (
@@ -27,6 +47,7 @@ export default function LanguageSwitcher({ currentLocale }: { currentLocale: str
       <select
         value={currentLocale}
         onChange={(e) => handleLocaleChange(e.target.value)}
+        aria-label="Language"
         className="bg-transparent focus:outline-none cursor-pointer text-sm font-medium"
       >
         <option value="zh-TW" className="bg-card text-foreground">繁體中文</option>
@@ -35,4 +56,3 @@ export default function LanguageSwitcher({ currentLocale }: { currentLocale: str
     </div>
   );
 }
-
