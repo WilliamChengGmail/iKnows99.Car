@@ -500,8 +500,8 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
 
       {/* 工單詳細與零件細項 Modal */}
       {activeRecord && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-5xl max-h-[92vh] overflow-y-auto rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-2xl space-y-6 animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
+          <div className="w-full max-w-5xl max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-border bg-card p-5 sm:p-8 shadow-2xl space-y-6 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-start justify-between border-b border-border pb-4 gap-4">
               <div>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -551,36 +551,85 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
               {activeItems.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-6 text-center">此工單無獨立細項零件記錄</p>
               ) : (
-                <div className="overflow-x-auto rounded-2xl border border-border">
-                  <table className="w-full text-left text-sm sm:text-base">
-                    <thead className="bg-muted/60 border-b border-border text-xs sm:text-sm font-bold text-muted-foreground">
-                      <tr>
-                        <th className="px-4 py-3.5 whitespace-nowrap">品項名稱</th>
-                        <th className="px-4 py-3.5 whitespace-nowrap">規格說明</th>
-                        <th className="px-4 py-3.5 whitespace-nowrap">壽命 (天/月/年)</th>
-                        <th className="px-4 py-3.5 whitespace-nowrap">壽命里程</th>
-                        <th className="px-4 py-3.5 text-right whitespace-nowrap">單價</th>
-                        <th className="px-4 py-3.5 text-center whitespace-nowrap">數量</th>
-                        <th className="px-4 py-3.5 text-right whitespace-nowrap">小計</th>
-                        <th className="px-4 py-3.5 whitespace-nowrap">備註</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border font-medium">
-                      {activeItems.map((item) => (
-                        <tr key={item.item_id} className="hover:bg-muted/20">
-                          <td className="px-4 py-3.5 font-bold text-foreground">{item.item_name}</td>
-                          <td className="px-4 py-3.5 text-muted-foreground">{item.spec_detail || '-'}</td>
-                          <td className="px-4 py-3.5 text-muted-foreground whitespace-nowrap">{item.lifespan_date || '-'}</td>
-                          <td className="px-4 py-3.5 font-mono whitespace-nowrap">{item.lifespan_mileage ? `${convertDistance(Number(item.lifespan_mileage), distUnit).toLocaleString()} ${distLabel}` : '-'}</td>
-                          <td className="px-4 py-3.5 text-right font-mono whitespace-nowrap">{formatCurrency(Number(item.unit_price || 0), currency)}</td>
-                          <td className="px-4 py-3.5 text-center font-mono whitespace-nowrap">{item.quantity || 1}</td>
-                          <td className="px-4 py-3.5 text-right font-mono font-bold text-emerald-500 whitespace-nowrap">{formatCurrency(Number(item.subtotal || 0), currency)}</td>
-                          <td className="px-4 py-3.5 text-muted-foreground">{item.remarks || '-'}</td>
+                <>
+                  {/* 行動裝置卡片視圖 (< 768px) */}
+                  <div className="md:hidden space-y-3">
+                    {activeItems.map((item, idx) => (
+                      <div key={item.item_id || idx} className="rounded-2xl border border-border bg-muted/20 p-4 space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="text-base font-bold text-foreground">{item.item_name}</div>
+                            {item.spec_detail && (
+                              <div className="text-xs text-muted-foreground mt-0.5">{item.spec_detail}</div>
+                            )}
+                          </div>
+                          <div className="text-right shrink-0">
+                            <div className="text-xs text-muted-foreground">小計</div>
+                            <div className="text-base font-black font-mono text-emerald-500">
+                              {formatCurrency(Number(item.subtotal || 0), currency)}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/60 text-xs">
+                          <div>
+                            <span className="text-muted-foreground">單價 × 數量：</span>
+                            <span className="font-mono font-semibold text-foreground">
+                              {formatCurrency(Number(item.unit_price || 0), currency)} × {item.quantity || 1}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-muted-foreground">時間壽命：</span>
+                            <span className="font-semibold text-foreground">{item.lifespan_date || '-'}</span>
+                          </div>
+                          <div className="col-span-2">
+                            <span className="text-muted-foreground">壽命里程：</span>
+                            <span className="font-mono font-semibold text-foreground">
+                              {item.lifespan_mileage
+                                ? `${convertDistance(Number(item.lifespan_mileage), distUnit).toLocaleString()} ${distLabel}`
+                                : '-'}
+                            </span>
+                          </div>
+                          {item.remarks && (
+                            <div className="col-span-2 text-muted-foreground">備註：{item.remarks}</div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* 平板與桌面完整 8 欄表格視圖 (>= 768px) */}
+                  <div className="hidden md:block overflow-x-auto rounded-2xl border border-border">
+                    <table className="w-full text-left text-sm sm:text-base">
+                      <thead className="bg-muted/60 border-b border-border text-xs sm:text-sm font-bold text-muted-foreground">
+                        <tr>
+                          <th className="px-4 py-3.5 whitespace-nowrap">品項名稱</th>
+                          <th className="px-4 py-3.5 whitespace-nowrap">規格說明</th>
+                          <th className="px-4 py-3.5 whitespace-nowrap">壽命 (天/月/年)</th>
+                          <th className="px-4 py-3.5 whitespace-nowrap">壽命里程</th>
+                          <th className="px-4 py-3.5 text-right whitespace-nowrap">單價</th>
+                          <th className="px-4 py-3.5 text-center whitespace-nowrap">數量</th>
+                          <th className="px-4 py-3.5 text-right whitespace-nowrap">小計</th>
+                          <th className="px-4 py-3.5 whitespace-nowrap">備註</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-border font-medium">
+                        {activeItems.map((item) => (
+                          <tr key={item.item_id} className="hover:bg-muted/20">
+                            <td className="px-4 py-3.5 font-bold text-foreground">{item.item_name}</td>
+                            <td className="px-4 py-3.5 text-muted-foreground">{item.spec_detail || '-'}</td>
+                            <td className="px-4 py-3.5 text-muted-foreground whitespace-nowrap">{item.lifespan_date || '-'}</td>
+                            <td className="px-4 py-3.5 font-mono whitespace-nowrap">{item.lifespan_mileage ? `${convertDistance(Number(item.lifespan_mileage), distUnit).toLocaleString()} ${distLabel}` : '-'}</td>
+                            <td className="px-4 py-3.5 text-right font-mono whitespace-nowrap">{formatCurrency(Number(item.unit_price || 0), currency)}</td>
+                            <td className="px-4 py-3.5 text-center font-mono whitespace-nowrap">{item.quantity || 1}</td>
+                            <td className="px-4 py-3.5 text-right font-mono font-bold text-emerald-500 whitespace-nowrap">{formatCurrency(Number(item.subtotal || 0), currency)}</td>
+                            <td className="px-4 py-3.5 text-muted-foreground">{item.remarks || '-'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
 
@@ -608,8 +657,8 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
 
       {/* 新增 / 編輯工單 Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-3xl border border-border bg-card p-6 sm:p-7 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
+          <div className="w-full max-w-4xl max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-border bg-card p-5 sm:p-7 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div>
                 <h3 className="text-xl font-black text-foreground">{editingRecord ? '編輯保養工單與零件細項' : '登記保養工單與零件細項'}</h3>

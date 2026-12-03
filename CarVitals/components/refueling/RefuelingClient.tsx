@@ -454,8 +454,102 @@ export default function RefuelingClient({ locale }: { locale: string }) {
             <p className="text-xs">點擊右上角「新增加油紀錄」開始登記</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm sm:text-[15px]">
+          <>
+            {/* 行動端卡片列表 (< 768px) */}
+            <div className="md:hidden divide-y divide-border">
+              {filteredRecords.map((r) => (
+                <div key={r.record_id} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-foreground text-base">{r.plate_number}</span>
+                        {r.nickname && <span className="text-xs text-muted-foreground">({r.nickname})</span>}
+                        <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-semibold">
+                          {r.fuel_type || '95無鉛'}
+                        </span>
+                      </div>
+                      <div className="text-xs text-muted-foreground flex items-center gap-1.5 mt-1">
+                        <Calendar className="h-3.5 w-3.5" />
+                        <span>{r.refuel_date}</span>
+                        {r.refuel_time && <span>{r.refuel_time}</span>}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-base font-black text-foreground">
+                        {formatCurrency(Number(r.total_amount || 0), currency)}
+                      </div>
+                      {r.unit_price > 0 && (
+                        <div className="text-xs text-muted-foreground font-mono">
+                          {currencySymbol}{r.unit_price}/L
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 rounded-xl bg-muted/30 p-2.5 text-xs">
+                    <div>
+                      <span className="text-muted-foreground block">里程</span>
+                      <span className="font-mono font-bold text-foreground">
+                        {convertDistance(Number(r.mileage || 0), distUnit).toLocaleString()} {distLabel}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground block">油量</span>
+                      <span className="font-mono font-bold text-foreground">
+                        {convertVolume(Number(r.liters || 0), volUnit)} {volLabel}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground block">區間油耗</span>
+                      <span className="font-mono font-bold text-emerald-500">
+                        {r.fuel_efficiency > 0
+                          ? `${convertFuelEconomy(r.fuel_efficiency, ecoUnit)} ${ecoLabel}`
+                          : '--'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <div className="text-xs text-muted-foreground truncate">
+                      {r.payment_method || '信用卡'}
+                      {r.notes ? ` · ${r.notes}` : ''}
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setAttachmentRecord(r)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${
+                          Number(r.attachment_count || 0) > 0
+                            ? 'border-primary/40 bg-primary/10 text-primary'
+                            : 'border-border text-muted-foreground'
+                        }`}
+                      >
+                        <Paperclip className="h-3.5 w-3.5" />
+                        {Number(r.attachment_count || 0) > 0 ? r.attachment_count : '單據'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(r)}
+                        className="p-2 rounded-lg border border-border text-muted-foreground hover:text-primary cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingRecord(r)}
+                        className="p-2 rounded-lg border border-border text-muted-foreground hover:text-destructive cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* 桌面／平板表格視圖 (>= 768px) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-sm sm:text-[15px]">
               <thead className="bg-muted/40 text-xs sm:text-sm font-semibold text-muted-foreground uppercase border-b border-border">
                 <tr>
                   <th className="py-3.5 px-4">加油日期 / 時間</th>
@@ -577,13 +671,14 @@ export default function RefuelingClient({ locale }: { locale: string }) {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 
       {/* 新增 / 編輯加油紀錄 Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-card border border-border shadow-2xl animate-in fade-in zoom-in duration-200">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
+          <div className="relative w-full max-w-xl max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-card border border-border shadow-2xl animate-in fade-in zoom-in duration-200">
             <div className="flex items-center justify-between p-5 border-b border-border bg-muted/20">
               <div className="flex items-center gap-2">
                 <div className="p-2 rounded-xl bg-primary/10 text-primary">

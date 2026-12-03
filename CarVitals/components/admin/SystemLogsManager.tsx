@@ -439,8 +439,50 @@ export default function SystemLogsManager({
             <p className="text-xs sm:text-sm">可切換至「完整網站操作 Log」或調整上方篩選條件</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm sm:text-[15px]">
+          <>
+            {/* 行動端日誌卡片清單 (< 768px) */}
+            <div className="md:hidden divide-y divide-border">
+              {logs.map((row) => (
+                <div
+                  key={row.log_id}
+                  onClick={() => {
+                    setActiveLog(row);
+                    setResolveNote(row.resolve_note || '');
+                  }}
+                  className="p-4 space-y-2.5 hover:bg-muted/20 cursor-pointer"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold border ${getLevelBadgeClass(
+                          row.level
+                        )}`}
+                      >
+                        {row.level}
+                      </span>
+                      <span className="text-xs font-mono text-muted-foreground">{row.created_at}</span>
+                    </div>
+                    {Number(row.is_resolved) === 1 ? (
+                      <span className="text-xs font-bold text-emerald-500 shrink-0">已處理</span>
+                    ) : (
+                      <span className="text-xs font-bold text-destructive shrink-0">待處理</span>
+                    )}
+                  </div>
+
+                  <div>
+                    <div className="font-bold text-foreground text-sm">{row.action}</div>
+                    <div className="text-xs font-mono text-muted-foreground truncate mt-0.5">
+                      {row.method || 'SYS'} {row.path || row.target} ({row.status_code}) · {row.username || 'anonymous'}
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-foreground line-clamp-2">{row.detail || '--'}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-sm sm:text-[15px]">
               <thead className="bg-muted/50 border-b border-border text-xs sm:text-sm uppercase text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3.5 font-bold whitespace-nowrap">時間 / 來源</th>
@@ -570,6 +612,7 @@ export default function SystemLogsManager({
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         {/* 分頁控制列 */}
@@ -604,11 +647,11 @@ export default function SystemLogsManager({
       {activeLog && (
         <div
           onClick={() => setActiveLog(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl border border-border bg-card p-6 sm:p-7 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200"
+            className="w-full max-w-3xl max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-border bg-card p-5 sm:p-7 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200"
           >
             <div className="flex items-start justify-between border-b border-border pb-4 gap-3">
               <div>

@@ -16,6 +16,7 @@ import {
 } from 'recharts';
 import { BarChart3, PieChart as PieIcon } from 'lucide-react';
 import { usePreferences } from '@/components/PreferencesProvider';
+import { useViewport } from '@/components/ViewportProvider';
 import { formatCurrency, getCurrencySymbol } from '@/lib/preferences';
 
 interface MonthlyItem {
@@ -49,6 +50,7 @@ const COLORS = {
 
 export default function DashboardAnalyticsCharts({ vehicleId }: { vehicleId?: string }) {
   const { preferences } = usePreferences();
+  const { isMobile } = useViewport();
   const currency = preferences.currency;
   const currencySymbol = getCurrencySymbol(currency);
 
@@ -145,15 +147,16 @@ export default function DashboardAnalyticsCharts({ vehicleId }: { vehicleId?: st
           </div>
         </div>
 
-        <div className="h-72 w-full">
+        <div className="h-56 sm:h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+            <BarChart data={chartData} margin={{ top: 10, right: isMobile ? 6 : 12, left: isMobile ? -16 : 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
               <XAxis
                 dataKey={xKey}
-                tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
+                tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: isMobile ? 10 : 11 }}
                 axisLine={{ stroke: 'hsl(var(--border))' }}
                 tickLine={false}
+                minTickGap={isMobile ? 24 : 12}
               />
               <YAxis
                 tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
@@ -193,15 +196,15 @@ export default function DashboardAnalyticsCharts({ vehicleId }: { vehicleId?: st
           </p>
         </div>
 
-        <div className="h-52 w-full">
+        <div className="h-48 sm:h-52 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie
                 data={pieData}
                 cx="50%"
                 cy="50%"
-                innerRadius={52}
-                outerRadius={78}
+                innerRadius={isMobile ? 42 : 52}
+                outerRadius={isMobile ? 66 : 78}
                 paddingAngle={4}
                 dataKey="value"
               >

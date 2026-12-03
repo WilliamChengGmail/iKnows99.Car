@@ -386,8 +386,58 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
               查無符合條件的維修項目
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm sm:text-[15px]">
+            <>
+              {/* 行動端卡片清單 (< 768px) */}
+              <div className="md:hidden divide-y divide-border">
+                {filteredServices.map((s) => (
+                  <div key={s.id} className="p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-base font-bold text-foreground">{s.service_name}</div>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-300 border border-blue-500/20">
+                            {s.category}
+                          </span>
+                          <span className="text-xs text-muted-foreground">已使用 {s.usage_count || 0} 次</span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleActive('service', s.id, Number(s.is_active))}
+                        className={`px-2.5 py-1 rounded-full text-xs font-bold border shrink-0 cursor-pointer ${
+                          Number(s.is_active) === 1
+                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                            : 'bg-muted text-muted-foreground border-border'
+                        }`}
+                      >
+                        {Number(s.is_active) === 1 ? '啟用中' : '已停用'}
+                      </button>
+                    </div>
+                    {s.default_notes && (
+                      <p className="text-xs text-muted-foreground">{s.default_notes}</p>
+                    )}
+                    <div className="flex justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditServiceModal(s)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border text-xs font-semibold cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" /> 編輯
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingTarget({ id: s.id, kind: 'service', name: s.service_name })}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-destructive/30 text-destructive text-xs font-semibold cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> 刪除
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left text-sm sm:text-[15px]">
                 <thead className="bg-muted/50 border-b border-border text-xs sm:text-sm uppercase text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3.5 font-bold">排序</th>
@@ -465,14 +515,78 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                 </tbody>
               </table>
             </div>
+            </>
           )
         ) : filteredParts.length === 0 ? (
           <div className="p-12 text-center text-muted-foreground text-sm">
             查無符合條件的零件品項
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm sm:text-[15px]">
+          <>
+            {/* 行動端零件卡片清單 (< 768px) */}
+            <div className="md:hidden divide-y divide-border">
+              {filteredParts.map((p) => (
+                <div key={p.id} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-base font-bold text-foreground">{p.part_name}</div>
+                      <div className="flex flex-wrap items-center gap-2 mt-1">
+                        <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-300 border border-amber-500/20">
+                          {p.category}
+                        </span>
+                        <span className="text-xs text-muted-foreground">已使用 {p.usage_count || 0} 次</span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleActive('part', p.id, Number(p.is_active))}
+                      className={`px-2.5 py-1 rounded-full text-xs font-bold border shrink-0 cursor-pointer ${
+                        Number(p.is_active) === 1
+                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                          : 'bg-muted text-muted-foreground border-border'
+                      }`}
+                    >
+                      {Number(p.is_active) === 1 ? '啟用中' : '已停用'}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 text-xs bg-muted/25 rounded-xl p-2.5">
+                    <div className="col-span-2 truncate text-muted-foreground">
+                      規格：<span className="text-foreground">{p.default_spec || '--'}</span>
+                    </div>
+                    <div>
+                      壽命：<span className="text-foreground">{p.default_lifespan_date || '--'}</span>
+                    </div>
+                    <div>
+                      里程：<span className="font-mono text-foreground">{p.default_lifespan_mileage > 0 ? `${Number(p.default_lifespan_mileage).toLocaleString()} km` : '--'}</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-xs font-mono font-bold text-emerald-500">
+                      {p.default_unit_price > 0 ? `參考單價 $${Number(p.default_unit_price).toLocaleString()}` : ''}
+                    </span>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openEditPartModal(p)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border text-xs font-semibold cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" /> 編輯
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingTarget({ id: p.id, kind: 'part', name: p.part_name })}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-destructive/30 text-destructive text-xs font-semibold cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> 刪除
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-sm sm:text-[15px]">
               <thead className="bg-muted/50 border-b border-border text-xs sm:text-sm uppercase text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3.5 font-bold">排序</th>
@@ -564,13 +678,14 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 
       {/* 新增 / 編輯 Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl border border-border bg-card p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
+          <div className="w-full max-w-lg max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-border bg-card p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-lg font-bold text-foreground">
                 {mode === 'services'

@@ -15,6 +15,7 @@ import {
 } from 'recharts';
 import { TrendingUp, Fuel } from 'lucide-react';
 import { usePreferences } from '@/components/PreferencesProvider';
+import { useViewport } from '@/components/ViewportProvider';
 import {
   convertFuelEconomy,
   getFuelEconomyUnitLabel,
@@ -38,6 +39,7 @@ export default function RefuelingCharts({
   avgEfficiency: number;
 }) {
   const { preferences } = usePreferences();
+  const { isMobile } = useViewport();
   const ecoUnit = preferences.fuelEconomyUnit;
   const ecoLabel = getFuelEconomyUnitLabel(ecoUnit);
   const currencySymbol = getCurrencySymbol(preferences.currency);
@@ -91,9 +93,9 @@ export default function RefuelingCharts({
             </div>
           </div>
 
-          <div className="h-64 w-full">
+          <div className="h-52 sm:h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={efficiencySeries} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
+              <AreaChart data={efficiencySeries} margin={{ top: 10, right: isMobile ? 6 : 12, left: isMobile ? -20 : -12, bottom: 0 }}>
                 <defs>
                   <linearGradient id="effGradient" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#10b981" stopOpacity={0.35} />
@@ -161,9 +163,9 @@ export default function RefuelingCharts({
             </div>
           </div>
 
-          <div className="h-64 w-full">
+          <div className="h-52 sm:h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={priceSeries} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
+              <LineChart data={priceSeries} margin={{ top: 10, right: isMobile ? 6 : 12, left: isMobile ? -20 : -12, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
                 <XAxis
                   dataKey="date"

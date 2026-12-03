@@ -444,8 +444,84 @@ export default function ExpenseClient({ locale }: { locale: string }) {
             <p className="text-xs">點擊右上角「新增費用項目」開始登記</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm sm:text-[15px]">
+          <>
+            {/* 行動端卡片列表 (< 768px) */}
+            <div className="md:hidden divide-y divide-border">
+              {filteredRecords.map((r) => (
+                <div key={r.record_id} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold border ${getCategoryBadgeClass(
+                            r.expense_category
+                          )}`}
+                        >
+                          {r.expense_category || '其他'}
+                        </span>
+                        <span className="font-bold text-foreground text-base truncate">{r.title}</span>
+                      </div>
+                      <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-foreground">{r.plate_number}</span>
+                        <span className="flex items-center gap-1">
+                          <Calendar className="h-3.5 w-3.5" />
+                          {r.expense_date}
+                        </span>
+                        {r.mileage > 0 && (
+                          <span className="font-mono">
+                            {convertDistance(Number(r.mileage), distUnit).toLocaleString()} {distLabel}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-base font-black text-foreground">
+                        {formatCurrency(Number(r.total_amount || 0), currency)}
+                      </div>
+                      <div className="text-xs text-muted-foreground">{r.payment_method || '現金'}</div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <div className="text-xs text-muted-foreground truncate">
+                      {r.notes || '無備註'}
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setAttachmentRecord(r)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${
+                          Number(r.attachment_count || 0) > 0
+                            ? 'border-primary/40 bg-primary/10 text-primary'
+                            : 'border-border text-muted-foreground'
+                        }`}
+                      >
+                        <Paperclip className="h-3.5 w-3.5" />
+                        {Number(r.attachment_count || 0) > 0 ? r.attachment_count : '單據'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(r)}
+                        className="p-2 rounded-lg border border-border text-muted-foreground hover:text-primary cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingRecord(r)}
+                        className="p-2 rounded-lg border border-border text-muted-foreground hover:text-destructive cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* 桌面／平板表格視圖 (>= 768px) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-sm sm:text-[15px]">
               <thead className="bg-muted/40 text-xs sm:text-sm font-semibold text-muted-foreground uppercase border-b border-border">
                 <tr>
                   <th className="py-3.5 px-4">費用日期</th>
@@ -546,13 +622,14 @@ export default function ExpenseClient({ locale }: { locale: string }) {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 
       {/* 新增 / 編輯費用 Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-card border border-border shadow-2xl animate-in fade-in zoom-in duration-200">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
+          <div className="relative w-full max-w-xl max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-card border border-border shadow-2xl animate-in fade-in zoom-in duration-200">
             <div className="flex items-center justify-between p-5 border-b border-border bg-muted/20">
               <div className="flex items-center gap-2">
                 <div className="p-2 rounded-xl bg-primary/10 text-primary">

@@ -15,6 +15,7 @@ import {
 } from 'recharts';
 import { PieChart as PieIcon, BarChart3 } from 'lucide-react';
 import { usePreferences } from '@/components/PreferencesProvider';
+import { useViewport } from '@/components/ViewportProvider';
 import { formatCurrency, getCurrencySymbol } from '@/lib/preferences';
 
 const PALETTE = [
@@ -44,6 +45,7 @@ export default function ExpenseCharts({
   totalSpent: number;
 }) {
   const { preferences } = usePreferences();
+  const { isMobile } = useViewport();
   const currency = preferences.currency;
   const currencySymbol = getCurrencySymbol(currency);
 
@@ -89,9 +91,9 @@ export default function ExpenseCharts({
           </p>
         </div>
 
-        <div className="h-60 w-full">
+        <div className="h-52 sm:h-60 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={yearlyData} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+            <BarChart data={yearlyData} margin={{ top: 10, right: isMobile ? 6 : 12, left: isMobile ? -16 : 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
               <XAxis
                 dataKey="year"
@@ -135,15 +137,15 @@ export default function ExpenseCharts({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 items-center gap-4">
-          <div className="h-52 w-full">
+          <div className="h-44 sm:h-52 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
                   data={pieData}
                   cx="50%"
                   cy="50%"
-                  innerRadius={45}
-                  outerRadius={72}
+                  innerRadius={isMobile ? 38 : 45}
+                  outerRadius={isMobile ? 60 : 72}
                   paddingAngle={3}
                   dataKey="value"
                 >

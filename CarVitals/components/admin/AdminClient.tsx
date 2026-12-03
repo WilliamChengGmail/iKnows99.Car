@@ -366,8 +366,93 @@ export default function AdminClient({ locale }: { locale: string }) {
         {loading ? (
           <div className="p-12 text-center text-muted-foreground">載入使用者列表中...</div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm sm:text-[15px]">
+          <>
+            {/* 行動端使用者卡片視圖 (< 768px) */}
+            <div className="md:hidden divide-y divide-border">
+              {users.map((u) => {
+                const tierInfo = getEffectiveTierInfo(u.role, u.membership_tier);
+                const isAdminAccount = u.role === 'admin';
+                const isPremium = u.membership_tier === 'premium';
+                return (
+                  <div key={u.id} className="p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-base font-bold text-foreground">{u.username}</div>
+                        {u.email && <div className="text-xs text-muted-foreground">{u.email}</div>}
+                      </div>
+                      <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${tierInfo.badgeClass}`}>
+                        {isAdminAccount ? <Shield className="h-3 w-3" /> : isPremium ? <Crown className="h-3 w-3" /> : null}
+                        {tierInfo.badgeText}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 text-xs rounded-xl bg-muted/30 p-2.5">
+                      <div>
+                        <span className="text-muted-foreground">車輛數：</span>
+                        <span className="font-mono font-bold text-foreground">{u.vehicle_count} 台</span>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">狀態：</span>
+                        <span className={u.is_active === 1 ? 'text-emerald-500 font-bold' : 'text-destructive font-bold'}>
+                          {u.is_active === 1 ? '正常啟用' : '已停用'}
+                        </span>
+                      </div>
+                      <div className="col-span-2 text-muted-foreground">
+                        最後登入：{u.last_login_at || '尚未登入'}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      {!isAdminAccount && (
+                        isPremium ? (
+                          <button
+                            type="button"
+                            disabled={updatingTierId === u.id}
+                            onClick={() => handleChangeTier(u.id, u.username, 'standard')}
+                            className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-border text-muted-foreground cursor-pointer"
+                          >
+                            <ArrowDownCircle className="h-3.5 w-3.5" /> 降為一般
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={updatingTierId === u.id}
+                            onClick={() => handleChangeTier(u.id, u.username, 'premium')}
+                            className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300 font-bold cursor-pointer"
+                          >
+                            <ArrowUpCircle className="h-3.5 w-3.5" /> 提升至高級會員
+                          </button>
+                        )
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleResetPassword(u.id, u.username)}
+                        className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-border text-foreground cursor-pointer"
+                      >
+                        <KeyRound className="h-3.5 w-3.5 text-amber-500" /> 重置密碼
+                      </button>
+                      {u.username !== 'admin' && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleStatus(u.id, u.is_active)}
+                          className={`text-xs px-2.5 py-1.5 rounded-lg border cursor-pointer ${
+                            u.is_active === 1
+                              ? 'border-destructive/30 text-destructive'
+                              : 'border-emerald-500/30 text-emerald-500'
+                          }`}
+                        >
+                          {u.is_active === 1 ? '停用' : '啟用'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* 平板／桌面完整表格視圖 (>= 768px) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-sm sm:text-[15px]">
               <thead className="bg-muted/50 border-b border-border text-xs sm:text-sm uppercase text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3.5 font-bold">使用者帳號</th>
@@ -488,6 +573,7 @@ export default function AdminClient({ locale }: { locale: string }) {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
         </>

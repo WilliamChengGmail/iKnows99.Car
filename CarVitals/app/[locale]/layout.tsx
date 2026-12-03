@@ -4,6 +4,7 @@ import { getMessages, setRequestLocale } from 'next-intl/server';
 import { locales } from '@/i18n';
 import { ThemeProvider } from '@/components/ThemeProvider';
 import { PreferencesProvider } from '@/components/PreferencesProvider';
+import { ViewportProvider } from '@/components/ViewportProvider';
 import Navbar from '@/components/layout/Navbar';
 import GlobalErrorMonitor from '@/components/common/GlobalErrorMonitor';
 
@@ -35,13 +36,15 @@ export default async function LocaleLayout({
         enableSystem
         disableTransitionOnChange
       >
-        <PreferencesProvider>
-          <GlobalErrorMonitor />
-          <div className="relative flex min-h-screen flex-col">
-            <Navbar currentLocale={locale} />
-            <main className="flex-1">{children}</main>
-          </div>
-        </PreferencesProvider>
+        <ViewportProvider>
+          <PreferencesProvider>
+            <GlobalErrorMonitor />
+            <div className="relative flex min-h-screen flex-col">
+              <Navbar currentLocale={locale} />
+              <main className="flex-1 pb-24 md:pb-6">{children}</main>
+            </div>
+          </PreferencesProvider>
+        </ViewportProvider>
       </ThemeProvider>
     </NextIntlClientProvider>
   );
