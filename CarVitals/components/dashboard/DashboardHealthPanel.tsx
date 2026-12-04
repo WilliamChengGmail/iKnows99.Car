@@ -3,8 +3,9 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { Car, Wrench, AlertTriangle, CheckCircle, ShieldAlert, Clock, Gauge } from 'lucide-react';
+import { Car, Bike, Zap, Wrench, AlertTriangle, CheckCircle, ShieldAlert, Clock, Gauge } from 'lucide-react';
 import type { ComponentHealth } from '@/lib/health';
+import { normalizeVehicleType, isMotorcycleVehicle } from '@/lib/vehicle-types';
 import { usePreferences } from '@/components/PreferencesProvider';
 import { convertDistance, getDistanceUnitLabel } from '@/lib/preferences';
 import DashboardAnalyticsCharts from './DashboardAnalyticsCharts';
@@ -15,6 +16,7 @@ export default function DashboardHealthPanel({
   locale: string;
 }) {
   const t = useTranslations('dashboard');
+  const tVehicles = useTranslations('vehicles');
   const searchParams = useSearchParams();
   const initialVehicleId = searchParams.get('vehicleId') || '';
   const { preferences } = usePreferences();
@@ -111,6 +113,7 @@ export default function DashboardHealthPanel({
       <div className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-border">
         {vehicles.map((v) => {
           const isSelected = v.vehicle_id === selectedVehicleId;
+          const vType = normalizeVehicleType(v.vehicle_type, v.fuel_type);
           return (
             <button
               key={v.vehicle_id}
@@ -121,8 +124,19 @@ export default function DashboardHealthPanel({
                   : 'bg-card border border-border text-muted-foreground hover:bg-muted hover:text-foreground'
               }`}
             >
-              <Car className="h-4 w-4" />
+              {isMotorcycleVehicle(vType) ? (
+                <Bike className="h-4 w-4 shrink-0" />
+              ) : vType === 'car_ev' ? (
+                <Zap className="h-4 w-4 shrink-0" />
+              ) : (
+                <Car className="h-4 w-4 shrink-0" />
+              )}
               <span>{v.nickname || v.plate_number}</span>
+              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                isSelected ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted/80 text-muted-foreground'
+              }`}>
+                {tVehicles(`types.${vType}` as any)}
+              </span>
               <span className={`text-xs font-mono px-2 py-0.5 rounded ${
                 isSelected ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-muted-foreground'
               }`}>

@@ -62,6 +62,7 @@ export function calculateComponentHealth(params: {
   lifespanMileageInput?: number | null;
   warningMileageThreshold?: number;
   warningDaysThreshold?: number;
+  vehicleType?: string | null;
 }): ComponentHealth {
   const {
     itemName,
@@ -70,6 +71,7 @@ export function calculateComponentHealth(params: {
     currentMileage,
     warningMileageThreshold = 1000,
     warningDaysThreshold = 30,
+    vehicleType = 'car_fuel',
   } = params;
 
   // 1. 里程壽命
@@ -82,31 +84,89 @@ export function calculateComponentHealth(params: {
     ? params.lifespanDaysInput
     : parseLifespanDays(params.lifespanDaysInput);
 
-  // 若資料庫內無設定，針對常見常規零件提供推薦基準壽命
+  // 若資料庫內無設定，依車型與常見零件提供推薦基準壽命
   if (!lifespanKm && !lifespanDays) {
     const lower = itemName.toLowerCase();
-    if (lower.includes('機油芯') || lower.includes('機油濾')) {
-      lifespanKm = 5000;
-      lifespanDays = 365;
-    } else if (lower.includes('機油')) {
-      lifespanKm = 5000;
-      lifespanDays = 180;
-    } else if (lower.includes('變速箱') || lower.includes('齒輪油')) {
-      lifespanKm = 20000;
-      lifespanDays = 730;
-    } else if (lower.includes('煞車') || lower.includes('來令片')) {
-      lifespanKm = 40000;
-      lifespanDays = 730;
-    } else if (lower.includes('火星塞')) {
-      lifespanKm = 60000;
-    } else if (lower.includes('輪胎')) {
-      lifespanKm = 40000;
-      lifespanDays = 1095;
-    } else if (lower.includes('電瓶') || lower.includes('電池')) {
-      lifespanDays = 730;
-    } else if (lower.includes('冷卻液') || lower.includes('水箱精')) {
-      lifespanKm = 20000;
-      lifespanDays = 365;
+    const isMoto = vehicleType === 'moto_fuel' || vehicleType === 'moto_ev';
+    const isEv = vehicleType === 'car_ev' || vehicleType === 'moto_ev';
+
+    if (isMoto) {
+      if (lower.includes('機油芯') || lower.includes('機油濾')) {
+        lifespanKm = 2000;
+        lifespanDays = 180;
+      } else if (lower.includes('機油')) {
+        lifespanKm = 1000;
+        lifespanDays = 90;
+      } else if (lower.includes('齒輪油')) {
+        lifespanKm = isEv ? 5000 : 2000;
+        lifespanDays = isEv ? 365 : 180;
+      } else if (lower.includes('空濾') || lower.includes('空氣濾')) {
+        lifespanKm = 5000;
+        lifespanDays = 180;
+      } else if (lower.includes('皮帶') || lower.includes('普利')) {
+        lifespanKm = 15000;
+        lifespanDays = 730;
+      } else if (lower.includes('鏈條') || lower.includes('鍊條')) {
+        lifespanKm = 10000;
+        lifespanDays = 365;
+      } else if (lower.includes('煞車') || lower.includes('來令片') || lower.includes('剎車')) {
+        lifespanKm = 10000;
+        lifespanDays = 365;
+      } else if (lower.includes('火星塞')) {
+        lifespanKm = 10000;
+        lifespanDays = 365;
+      } else if (lower.includes('輪胎')) {
+        lifespanKm = 10000;
+        lifespanDays = 365;
+      } else if (lower.includes('電瓶') || lower.includes('電池')) {
+        lifespanDays = 730;
+      }
+    } else if (isEv) {
+      if (lower.includes('減速機') || lower.includes('齒輪油')) {
+        lifespanKm = 40000;
+        lifespanDays = 730;
+      } else if (lower.includes('冷卻液') || lower.includes('水箱精') || lower.includes('電池冷卻')) {
+        lifespanKm = 80000;
+        lifespanDays = 1460;
+      } else if (lower.includes('濾網') || lower.includes('hepa') || lower.includes('空調') || lower.includes('冷氣')) {
+        lifespanKm = 15000;
+        lifespanDays = 365;
+      } else if (lower.includes('煞車油')) {
+        lifespanKm = 40000;
+        lifespanDays = 730;
+      } else if (lower.includes('煞車') || lower.includes('來令片')) {
+        lifespanKm = 60000;
+        lifespanDays = 1095;
+      } else if (lower.includes('輪胎')) {
+        lifespanKm = 40000;
+        lifespanDays = 1095;
+      } else if (lower.includes('電瓶') || lower.includes('電池')) {
+        lifespanDays = 1095;
+      }
+    } else {
+      if (lower.includes('機油芯') || lower.includes('機油濾')) {
+        lifespanKm = 5000;
+        lifespanDays = 365;
+      } else if (lower.includes('機油')) {
+        lifespanKm = 5000;
+        lifespanDays = 180;
+      } else if (lower.includes('變速箱') || lower.includes('齒輪油')) {
+        lifespanKm = 20000;
+        lifespanDays = 730;
+      } else if (lower.includes('煞車') || lower.includes('來令片')) {
+        lifespanKm = 40000;
+        lifespanDays = 730;
+      } else if (lower.includes('火星塞')) {
+        lifespanKm = 60000;
+      } else if (lower.includes('輪胎')) {
+        lifespanKm = 40000;
+        lifespanDays = 1095;
+      } else if (lower.includes('電瓶') || lower.includes('電池')) {
+        lifespanDays = 730;
+      } else if (lower.includes('冷卻液') || lower.includes('水箱精')) {
+        lifespanKm = 20000;
+        lifespanDays = 365;
+      }
     }
   }
 

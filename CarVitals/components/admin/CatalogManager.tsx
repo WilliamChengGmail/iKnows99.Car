@@ -22,8 +22,10 @@ import {
   type ServiceCatalogItem,
   type PartCatalogItem,
 } from '@/lib/catalog-helpers';
+import { CATALOG_VEHICLE_SCOPES } from '@/lib/vehicle-types';
 
 const KNOWN_CATALOG_CATEGORIES = new Set<string>([...SERVICE_CATEGORIES, ...PART_CATEGORIES]);
+const KNOWN_VEHICLE_SCOPES = new Set<string>([...CATALOG_VEHICLE_SCOPES]);
 
 export default function CatalogManager({ mode }: { mode: 'services' | 'parts' }) {
   const t = useTranslations('admin.catalog');
@@ -37,6 +39,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [selectedVehicleScope, setSelectedVehicleScope] = useState('all');
 
   // 新增 / 編輯 Modal 狀態
   const [showModal, setShowModal] = useState(false);
@@ -45,6 +48,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
 
   const [formName, setFormName] = useState('');
   const [formCategory, setFormCategory] = useState('');
+  const [formVehicleType, setFormVehicleType] = useState('all');
   const [formNotesOrSpec, setFormNotesOrSpec] = useState('');
   const [formLifespanDate, setFormLifespanDate] = useState('');
   const [formLifespanMileage, setFormLifespanMileage] = useState('');
@@ -85,6 +89,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
   useEffect(() => {
     setSearchTerm('');
     setSelectedCategory('all');
+    setSelectedVehicleScope('all');
   }, [mode]);
 
   const handleSyncFromHistory = async () => {
@@ -113,6 +118,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
     setEditingPart(null);
     setFormName('');
     setFormCategory(mode === 'services' ? SERVICE_CATEGORIES[0] : PART_CATEGORIES[0]);
+    setFormVehicleType('all');
     setFormNotesOrSpec('');
     setFormLifespanDate('');
     setFormLifespanMileage('');
@@ -128,6 +134,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
     setEditingPart(null);
     setFormName(item.service_name);
     setFormCategory(item.category || SERVICE_CATEGORIES[0]);
+    setFormVehicleType(item.vehicle_type || 'all');
     setFormNotesOrSpec(item.default_notes || '');
     setFormSortOrder(String(item.sort_order ?? 100));
     setFormActive(Number(item.is_active) === 1);
@@ -140,6 +147,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
     setEditingService(null);
     setFormName(item.part_name);
     setFormCategory(item.category || PART_CATEGORIES[0]);
+    setFormVehicleType(item.vehicle_type || 'all');
     setFormNotesOrSpec(item.default_spec || '');
     setFormLifespanDate(item.default_lifespan_date || '');
     setFormLifespanMileage(item.default_lifespan_mileage ? String(item.default_lifespan_mileage) : '');
@@ -168,6 +176,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
             kind: 'service',
             service_name: formName,
             category: formCategory,
+            vehicle_type: formVehicleType,
             default_notes: formNotesOrSpec,
             sort_order: Number(formSortOrder) || 100,
             is_active: formActive ? 1 : 0,
@@ -176,6 +185,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
             kind: 'part',
             part_name: formName,
             category: formCategory,
+            vehicle_type: formVehicleType,
             default_spec: formNotesOrSpec,
             default_lifespan_date: formLifespanDate,
             default_lifespan_mileage: formLifespanMileage ? Number(formLifespanMileage) : 0,
@@ -242,9 +252,14 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
     if (!cat) return '';
     return KNOWN_CATALOG_CATEGORIES.has(cat) ? t(`categories.${cat}` as any) : cat;
   };
+  const formatVehicleScopeLabel = (scope?: string | null) => {
+    const val = scope || 'all';
+    return KNOWN_VEHICLE_SCOPES.has(val) ? t(`vehicleScopes.${val}` as any) : val;
+  };
 
   const filteredServices = services.filter((s) => {
     if (selectedCategory !== 'all' && s.category !== selectedCategory) return false;
+    if (selectedVehicleScope !== 'all' && (s.vehicle_type || 'all') !== selectedVehicleScope) return false;
     if (!searchTerm.trim()) return true;
     const term = searchTerm.toLowerCase();
     return (
@@ -256,6 +271,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
 
   const filteredParts = parts.filter((p) => {
     if (selectedCategory !== 'all' && p.category !== selectedCategory) return false;
+    if (selectedVehicleScope !== 'all' && (p.vehicle_type || 'all') !== selectedVehicleScope) return false;
     if (!searchTerm.trim()) return true;
     const term = searchTerm.toLowerCase();
     return (
@@ -385,6 +401,34 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
               </button>
             ))}
           </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            <button
+              type="button"
+              onClick={() => setSelectedVehicleScope('all')}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border shrink-0 transition-colors cursor-pointer ${
+                selectedVehicleScope === 'all'
+                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/40'
+                  : 'bg-background text-muted-foreground border-border hover:bg-muted'
+              }`}
+            >
+              {t('allVehicleTypes')}
+            </button>
+            {CATALOG_VEHICLE_SCOPES.filter((sc) => sc !== 'all').map((sc) => (
+              <button
+                key={sc}
+                type="button"
+                onClick={() => setSelectedVehicleScope(sc)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border shrink-0 transition-colors cursor-pointer ${
+                  selectedVehicleScope === sc
+                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/40'
+                    : 'bg-background text-muted-foreground border-border hover:bg-muted'
+                }`}
+              >
+                {formatVehicleScopeLabel(sc)}
+              </button>
+            ))}
+          </div>
         </div>
 
         {loading ? (
@@ -403,9 +447,12 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="text-base font-bold text-foreground">{s.service_name}</div>
-                        <div className="flex items-center gap-2 mt-1">
+                        <div className="flex flex-wrap items-center gap-2 mt-1">
                           <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-300 border border-blue-500/20">
                             {formatCategoryLabel(s.category)}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                            {formatVehicleScopeLabel(s.vehicle_type)}
                           </span>
                           <span className="text-xs text-muted-foreground">{t('usageCount', { count: s.usage_count || 0 })}</span>
                         </div>
@@ -452,6 +499,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                     <th className="px-4 py-3.5 font-bold">{t('colSort')}</th>
                     <th className="px-4 py-3.5 font-bold">{t('colServiceName')}</th>
                     <th className="px-4 py-3.5 font-bold">{t('colCategory')}</th>
+                    <th className="px-4 py-3.5 font-bold">{t('colVehicleType')}</th>
                     <th className="px-4 py-3.5 font-bold">{t('colDefaultNotes')}</th>
                     <th className="px-4 py-3.5 font-bold text-center">{t('colUsage')}</th>
                     <th className="px-4 py-3.5 font-bold text-center">{t('colActiveStatus')}</th>
@@ -468,6 +516,11 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-300 border border-blue-500/20">
                           {formatCategoryLabel(s.category)}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                          {formatVehicleScopeLabel(s.vehicle_type)}
                         </span>
                       </td>
                       <td className="px-4 py-3.5 text-xs sm:text-sm text-muted-foreground max-w-xs truncate">
@@ -543,6 +596,9 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                         <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-300 border border-amber-500/20">
                           {formatCategoryLabel(p.category)}
                         </span>
+                        <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                          {formatVehicleScopeLabel(p.vehicle_type)}
+                        </span>
                         <span className="text-xs text-muted-foreground">{t('usageCount', { count: p.usage_count || 0 })}</span>
                       </div>
                     </div>
@@ -601,6 +657,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                   <th className="px-4 py-3.5 font-bold">{t('colSort')}</th>
                   <th className="px-4 py-3.5 font-bold">{t('colPartName')}</th>
                   <th className="px-4 py-3.5 font-bold">{t('colCategory')}</th>
+                  <th className="px-4 py-3.5 font-bold">{t('colVehicleType')}</th>
                   <th className="px-4 py-3.5 font-bold">{t('colDefaultSpec')}</th>
                   <th className="px-4 py-3.5 font-bold whitespace-nowrap">{t('colLifespanDate')}</th>
                   <th className="px-4 py-3.5 font-bold whitespace-nowrap">{t('colLifespanMileage')}</th>
@@ -620,6 +677,11 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                     <td className="px-4 py-3.5 whitespace-nowrap">
                       <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-300 border border-amber-500/20">
                         {formatCategoryLabel(p.category)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                        {formatVehicleScopeLabel(p.vehicle_type)}
                       </span>
                     </td>
                     <td className="px-4 py-3.5 text-xs sm:text-sm text-muted-foreground max-w-[200px] truncate">
@@ -736,7 +798,7 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-muted-foreground">{t('fieldCategory')}</label>
                   <select
@@ -747,6 +809,21 @@ export default function CatalogManager({ mode }: { mode: 'services' | 'parts' })
                     {categories.map((cat) => (
                       <option key={cat} value={cat}>
                         {formatCategoryLabel(cat)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-muted-foreground">{t('fieldVehicleType')}</label>
+                  <select
+                    value={formVehicleType}
+                    onChange={(e) => setFormVehicleType(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  >
+                    {CATALOG_VEHICLE_SCOPES.map((sc) => (
+                      <option key={sc} value={sc}>
+                        {formatVehicleScopeLabel(sc)}
                       </option>
                     ))}
                   </select>

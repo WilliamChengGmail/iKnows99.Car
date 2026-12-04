@@ -3,6 +3,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { calculateComponentHealth, ComponentHealth } from '@/lib/health';
 import { mergePreferences } from '@/lib/preferences';
+import { normalizeVehicleType } from '@/lib/vehicle-types';
 import { withLoggedRoute } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
@@ -39,9 +40,9 @@ export const GET = withLoggedRoute(
     let vehiclesArgs: any[] = [];
 
     if (isAdmin) {
-      vehiclesQuery = 'SELECT vehicle_id, plate_number, nickname, brand, model, current_mileage, mileage_unit FROM vehicles ORDER BY created_at DESC';
+      vehiclesQuery = 'SELECT vehicle_id, plate_number, nickname, brand, model, current_mileage, mileage_unit, vehicle_type, fuel_type FROM vehicles ORDER BY created_at DESC';
     } else {
-      vehiclesQuery = 'SELECT vehicle_id, plate_number, nickname, brand, model, current_mileage, mileage_unit FROM vehicles WHERE user_id = ? ORDER BY created_at DESC';
+      vehiclesQuery = 'SELECT vehicle_id, plate_number, nickname, brand, model, current_mileage, mileage_unit, vehicle_type, fuel_type FROM vehicles WHERE user_id = ? ORDER BY created_at DESC';
       vehiclesArgs = [user.userId];
     }
 
@@ -94,6 +95,10 @@ export const GET = withLoggedRoute(
     }
 
     const componentHealthList: ComponentHealth[] = [];
+    const selectedVehicleType = normalizeVehicleType(
+      selectedVehicle.vehicle_type as string | null,
+      selectedVehicle.fuel_type as string | null
+    );
 
     latestItemsMap.forEach((item, name) => {
       const health = calculateComponentHealth({
@@ -105,6 +110,7 @@ export const GET = withLoggedRoute(
         lifespanMileageInput: item.lifespan_mileage as number,
         warningMileageThreshold: userPrefs.alertMileageThreshold,
         warningDaysThreshold: userPrefs.alertDaysThreshold,
+        vehicleType: selectedVehicleType,
       });
 
       componentHealthList.push(health);

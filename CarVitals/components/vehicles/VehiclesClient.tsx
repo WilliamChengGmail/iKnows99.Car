@@ -7,6 +7,8 @@ import { usePreferences } from '@/components/PreferencesProvider';
 import { convertDistance, getDistanceUnitLabel } from '@/lib/preferences';
 import {
   Car,
+  Bike,
+  Zap,
   Plus,
   X,
   Gauge,
@@ -21,16 +23,49 @@ import {
   Edit3,
   Calendar,
 } from 'lucide-react';
+import {
+  VEHICLE_TYPES,
+  type VehicleType,
+  normalizeVehicleType,
+  isElectricVehicle,
+  isMotorcycleVehicle,
+  getDefaultFuelForVehicleType,
+} from '@/lib/vehicle-types';
 
-const KNOWN_FUEL_TYPES = new Set([
+const KNOWN_FUEL_TYPES = new Set<string>([
   '95無鉛汽油',
   '98無鉛汽油',
   '92無鉛汽油',
   '柴油',
   '油電混合',
   '純電',
+  '換電 / 純電',
   '無鉛汽油',
 ]);
+
+function VehicleTypeGlyph({ type, className = 'h-6 w-6' }: { type: VehicleType; className?: string }) {
+  if (isMotorcycleVehicle(type)) {
+    return <Bike className={className} />;
+  }
+  if (type === 'car_ev') {
+    return <Zap className={className} />;
+  }
+  return <Car className={className} />;
+}
+
+function getVehicleBadgeStyle(type: VehicleType): string {
+  switch (type) {
+    case 'car_ev':
+      return 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30';
+    case 'moto_fuel':
+      return 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30';
+    case 'moto_ev':
+      return 'bg-teal-500/15 text-teal-600 dark:text-teal-400 border-teal-500/30';
+    case 'car_fuel':
+    default:
+      return 'bg-primary/10 text-primary border-primary/20';
+  }
+}
 
 export default function VehiclesClient({ locale }: { locale: string }) {
   const t = useTranslations('vehicles');
@@ -42,6 +77,7 @@ export default function VehiclesClient({ locale }: { locale: string }) {
   const [vehicles, setVehicles] = useState<any[]>([]);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [typeFilter, setTypeFilter] = useState<'all' | VehicleType>('all');
 
   // 登記新車 Modal
   const [showModal, setShowModal] = useState(false);
@@ -49,6 +85,7 @@ export default function VehiclesClient({ locale }: { locale: string }) {
   const [error, setError] = useState('');
 
   // 新增表單欄位
+  const [vehicleType, setVehicleType] = useState<VehicleType>('car_fuel');
   const [plateNumber, setPlateNumber] = useState('');
   const [nickname, setNickname] = useState('');
   const [brand, setBrand] = useState('');
@@ -58,6 +95,7 @@ export default function VehiclesClient({ locale }: { locale: string }) {
 
   // 維護細節 / 編輯 Modal 狀態
   const [activeVehicle, setActiveVehicle] = useState<any>(null);
+  const [editVehicleType, setEditVehicleType] = useState<VehicleType>('car_fuel');
   const [editNickname, setEditNickname] = useState('');
   const [editBrand, setEditBrand] = useState('');
   const [editModel, setEditModel] = useState('');
@@ -98,6 +136,7 @@ export default function VehiclesClient({ locale }: { locale: string }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          vehicle_type: vehicleType,
           plate_number: plateNumber,
           nickname,
           brand,
@@ -110,6 +149,8 @@ export default function VehiclesClient({ locale }: { locale: string }) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || tCommon('createFailed'));
 
+      setVehicleType('car_fuel');
+      setFuelType('95無鉛汽油');
       setPlateNumber('');
       setNickname('');
       setBrand('');
@@ -125,12 +166,14 @@ export default function VehiclesClient({ locale }: { locale: string }) {
   };
 
   const handleOpenDetail = (v: any) => {
+    const normType = normalizeVehicleType(v.vehicle_type, v.fuel_type);
     setActiveVehicle(v);
+    setEditVehicleType(normType);
     setEditNickname(v.nickname || '');
     setEditBrand(v.brand || '');
     setEditModel(v.model || '');
     setEditMileage(String(v.current_mileage || ''));
-    setEditFuelType(v.fuel_type || '95無鉛汽油');
+    setEditFuelType(v.fuel_type || getDefaultFuelForVehicleType(normType));
     setEditDisplacement(v.displacement || '');
     setUpdateError('');
     setUpdateSuccess('');
@@ -149,6 +192,7 @@ export default function VehiclesClient({ locale }: { locale: string }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           vehicle_id: activeVehicle.vehicle_id,
+          vehicle_type: editVehicleType,
           nickname: editNickname,
           brand: editBrand,
           model: editModel,
@@ -177,6 +221,11 @@ export default function VehiclesClient({ locale }: { locale: string }) {
     const val = ft || '無鉛汽油';
     return KNOWN_FUEL_TYPES.has(val) ? t(`fuelTypes.${val}` as any) : val;
   };
+
+  const filteredVehicles = vehicles.filter((v) => {
+    if (typeFilter === 'all') return true;
+    return normalizeVehicleType(v.vehicle_type, v.fuel_type) === typeFilter;
+  });
 
   return (
     <div className="container mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
@@ -224,71 +273,123 @@ export default function VehiclesClient({ locale }: { locale: string }) {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {vehicles.map((v) => (
-            <div
-              key={v.vehicle_id}
-              className="rounded-2xl border border-border bg-card p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-6"
+        <div className="space-y-4">
+          {/* 車型分類快速篩選標籤 */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setTypeFilter('all')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                typeFilter === 'all'
+                  ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                  : 'bg-card text-muted-foreground border-border hover:bg-muted'
+              }`}
             >
-              <div className="space-y-4">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="h-12 w-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold text-lg">
-                      <Car className="h-6 w-6" />
-                    </div>
-                    <div>
-                      <h3 className="text-lg sm:text-xl font-black text-foreground">{v.nickname || v.plate_number}</h3>
-                      <p className="text-xs sm:text-sm text-muted-foreground">{v.brand} {v.model}</p>
-                    </div>
-                  </div>
-                  <span className="font-mono text-xs sm:text-sm px-2.5 py-1 rounded-md bg-muted text-foreground font-bold">
-                    {v.plate_number}
-                  </span>
-                </div>
-
-                {isAdmin && v.owner_username && (
-                  <div className="px-3 py-1.5 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-300 text-xs sm:text-sm font-semibold flex items-center gap-1.5">
-                    <UserCheck className="h-4 w-4" />
-                    {t('ownerAccount')} <span className="font-bold">{v.owner_username}</span>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border/60">
-                  <div className="space-y-0.5">
-                    <span className="text-xs text-muted-foreground flex items-center gap-1">
-                      <Gauge className="h-3.5 w-3.5" /> {t('currentMileage')}
-                    </span>
-                    <p className="text-base sm:text-lg font-extrabold font-mono text-foreground">
-                      {convertDistance(Number(v.current_mileage || 0), distUnit).toLocaleString()} <span className="text-xs sm:text-sm font-normal text-muted-foreground">{distLabel}</span>
-                    </p>
-                  </div>
-                  <div className="space-y-0.5">
-                    <span className="text-xs text-muted-foreground flex items-center gap-1">
-                      <Fuel className="h-3.5 w-3.5" /> {t('fuelType')}
-                    </span>
-                    <p className="text-sm sm:text-base font-semibold text-foreground truncate">
-                      {formatFuelLabel(v.fuel_type)}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-border flex items-center justify-between text-xs sm:text-sm">
-                <span className="text-muted-foreground flex items-center gap-1">
-                  <Calendar className="h-3.5 w-3.5" />
-                  {t('createdAt')}{v.created_at ? v.created_at.split(' ')[0] : '-'}
-                </span>
+              {t('filterAllTypes')} ({vehicles.length})
+            </button>
+            {VEHICLE_TYPES.map((vt) => {
+              const count = vehicles.filter(
+                (v) => normalizeVehicleType(v.vehicle_type, v.fuel_type) === vt
+              ).length;
+              if (count === 0) return null;
+              return (
                 <button
+                  key={vt}
                   type="button"
-                  onClick={() => handleOpenDetail(v)}
-                  className="text-primary font-bold hover:underline cursor-pointer flex items-center gap-1 group/btn"
+                  onClick={() => setTypeFilter(vt)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                    typeFilter === vt
+                      ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                      : 'bg-card text-muted-foreground border-border hover:bg-muted'
+                  }`}
                 >
-                  <span>{t('detailsBtn')}</span>
-                  <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover/btn:translate-x-0.5" />
+                  <VehicleTypeGlyph type={vt} className="h-3.5 w-3.5" />
+                  <span>{t(`types.${vt}` as any)} ({count})</span>
                 </button>
-              </div>
-            </div>
-          ))}
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {filteredVehicles.map((v) => {
+              const vType = normalizeVehicleType(v.vehicle_type, v.fuel_type);
+              const badgeCls = getVehicleBadgeStyle(vType);
+              return (
+                <div
+                  key={v.vehicle_id}
+                  className="rounded-2xl border border-border bg-card p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-6"
+                >
+                  <div className="space-y-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className={`h-12 w-12 rounded-xl border flex items-center justify-center font-bold text-lg shrink-0 ${badgeCls}`}>
+                          <VehicleTypeGlyph type={vType} className="h-6 w-6" />
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="text-lg sm:text-xl font-black text-foreground truncate">{v.nickname || v.plate_number}</h3>
+                          <p className="text-xs sm:text-sm text-muted-foreground truncate">{v.brand} {v.model}</p>
+                        </div>
+                      </div>
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <span className="font-mono text-xs sm:text-sm px-2.5 py-1 rounded-md bg-muted text-foreground font-bold">
+                          {v.plate_number}
+                        </span>
+                        <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md border ${badgeCls}`}>
+                          {t(`types.${vType}` as any)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {isAdmin && v.owner_username && (
+                      <div className="px-3 py-1.5 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-300 text-xs sm:text-sm font-semibold flex items-center gap-1.5">
+                        <UserCheck className="h-4 w-4" />
+                        {t('ownerAccount')} <span className="font-bold">{v.owner_username}</span>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border/60">
+                      <div className="space-y-0.5">
+                        <span className="text-xs text-muted-foreground flex items-center gap-1">
+                          <Gauge className="h-3.5 w-3.5" /> {t('currentMileage')}
+                        </span>
+                        <p className="text-base sm:text-lg font-extrabold font-mono text-foreground">
+                          {convertDistance(Number(v.current_mileage || 0), distUnit).toLocaleString()} <span className="text-xs sm:text-sm font-normal text-muted-foreground">{distLabel}</span>
+                        </p>
+                      </div>
+                      <div className="space-y-0.5">
+                        <span className="text-xs text-muted-foreground flex items-center gap-1">
+                          {isElectricVehicle(vType, v.fuel_type) ? (
+                            <Zap className="h-3.5 w-3.5 text-emerald-500" />
+                          ) : (
+                            <Fuel className="h-3.5 w-3.5" />
+                          )}
+                          {t('fuelType')}
+                        </span>
+                        <p className="text-sm sm:text-base font-semibold text-foreground truncate">
+                          {formatFuelLabel(v.fuel_type)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-border flex items-center justify-between text-xs sm:text-sm">
+                    <span className="text-muted-foreground flex items-center gap-1">
+                      <Calendar className="h-3.5 w-3.5" />
+                      {t('createdAt')}{v.created_at ? v.created_at.split(' ')[0] : '-'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenDetail(v)}
+                      className="text-primary font-bold hover:underline cursor-pointer flex items-center gap-1 group/btn"
+                    >
+                      <span>{t('detailsBtn')}</span>
+                      <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover/btn:translate-x-0.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -316,6 +417,32 @@ export default function VehiclesClient({ locale }: { locale: string }) {
             )}
 
             <form onSubmit={handleCreateVehicle} className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  {t('vehicleTypeLabel')}
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {VEHICLE_TYPES.map((vt) => (
+                    <button
+                      key={vt}
+                      type="button"
+                      onClick={() => {
+                        setVehicleType(vt);
+                        setFuelType(getDefaultFuelForVehicleType(vt));
+                      }}
+                      className={`flex flex-col items-center justify-center gap-1 px-2.5 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                        vehicleType === vt
+                          ? 'border-primary bg-primary/10 text-primary shadow-sm'
+                          : 'border-border bg-background text-muted-foreground hover:bg-muted'
+                      }`}
+                    >
+                      <VehicleTypeGlyph type={vt} className="h-4 w-4" />
+                      <span className="text-center leading-tight">{t(`types.${vt}` as any)}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -399,6 +526,7 @@ export default function VehiclesClient({ locale }: { locale: string }) {
                     <option value="柴油">{t('fuelTypes.柴油')}</option>
                     <option value="油電混合">{t('fuelTypes.油電混合')}</option>
                     <option value="純電">{t('fuelTypes.純電')}</option>
+                    <option value="換電 / 純電">{t('fuelTypes.換電 / 純電')}</option>
                   </select>
                 </div>
               </div>
@@ -431,9 +559,14 @@ export default function VehiclesClient({ locale }: { locale: string }) {
             {/* Modal 標題區 */}
             <div className="flex items-start justify-between border-b border-border pb-4">
               <div className="flex items-center gap-3">
-                <div className="h-12 w-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center font-bold text-xl">
-                  <Car className="h-6 w-6" />
-                </div>
+                {(() => {
+                  const activeType = normalizeVehicleType(activeVehicle.vehicle_type, activeVehicle.fuel_type);
+                  return (
+                    <div className={`h-12 w-12 rounded-2xl border flex items-center justify-center font-bold text-xl ${getVehicleBadgeStyle(activeType)}`}>
+                      <VehicleTypeGlyph type={activeType} className="h-6 w-6" />
+                    </div>
+                  );
+                })()}
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-xs sm:text-sm px-2.5 py-0.5 rounded-md bg-muted text-foreground font-bold">
@@ -539,6 +672,34 @@ export default function VehiclesClient({ locale }: { locale: string }) {
                 </span>
               </div>
 
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-muted-foreground">
+                  {t('vehicleTypeLabel')}
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {VEHICLE_TYPES.map((vt) => (
+                    <button
+                      key={vt}
+                      type="button"
+                      onClick={() => {
+                        if (isElectricVehicle(vt) !== isElectricVehicle(editVehicleType) || isMotorcycleVehicle(vt) !== isMotorcycleVehicle(editVehicleType)) {
+                          setEditFuelType(getDefaultFuelForVehicleType(vt));
+                        }
+                        setEditVehicleType(vt);
+                      }}
+                      className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                        editVehicleType === vt
+                          ? 'border-primary bg-primary/10 text-primary shadow-sm'
+                          : 'border-border bg-background text-muted-foreground hover:bg-muted'
+                      }`}
+                    >
+                      <VehicleTypeGlyph type={vt} className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{t(`types.${vt}` as any)}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-muted-foreground">
@@ -611,18 +772,25 @@ export default function VehiclesClient({ locale }: { locale: string }) {
                     <option value="柴油">{t('fuelTypes.柴油')}</option>
                     <option value="油電混合">{t('fuelTypes.油電混合')}</option>
                     <option value="純電">{t('fuelTypes.純電')}</option>
+                    <option value="換電 / 純電">{t('fuelTypes.換電 / 純電')}</option>
                   </select>
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-muted-foreground">
-                    {t('displacementLabel')}
+                    {isElectricVehicle(editVehicleType, editFuelType)
+                      ? t('batteryCapacityLabel')
+                      : t('displacementLabel')}
                   </label>
                   <input
                     type="text"
                     value={editDisplacement}
                     onChange={(e) => setEditDisplacement(e.target.value)}
-                    placeholder={t('displacementPlaceholder')}
+                    placeholder={
+                      isElectricVehicle(editVehicleType, editFuelType)
+                        ? t('batteryCapacityPlaceholder')
+                        : t('displacementPlaceholder')
+                    }
                     className="w-full px-3.5 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
                   />
                 </div>

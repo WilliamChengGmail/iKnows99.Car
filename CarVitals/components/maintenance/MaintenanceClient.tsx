@@ -16,6 +16,7 @@ import MaintenanceItemsEditor, {
 } from './MaintenanceItemsEditor';
 import { uploadRecordAttachments } from '@/lib/image-compress';
 import type { ServiceCatalogItem, PartCatalogItem } from '@/lib/catalog-helpers';
+import { normalizeVehicleType, matchesCatalogVehicleScope } from '@/lib/vehicle-types';
 
 const KNOWN_PAYMENT_METHODS = new Set(['現金', '信用卡', '轉帳', '行動支付', '其他']);
 
@@ -731,33 +732,45 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
               <div className="space-y-1.5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <label className="font-bold text-muted-foreground">{t('workOrderTitle')}</label>
-                  {serviceCatalog.length > 0 && (
-                    <select
-                      value=""
-                      onChange={(e) => {
-                        const chosen = serviceCatalog.find((s) => s.service_name === e.target.value);
-                        if (chosen) {
-                          setNewTitle(chosen.service_name);
-                          if (!newNotes && chosen.default_notes) {
-                            setNewNotes(chosen.default_notes);
+                  {(() => {
+                    const formVehicle = vehicles.find((v) => v.vehicle_id === newVehicleId);
+                    const formVehicleType = normalizeVehicleType(formVehicle?.vehicle_type, formVehicle?.fuel_type);
+                    const filteredServices = serviceCatalog.filter((s) =>
+                      matchesCatalogVehicleScope(s.vehicle_type, formVehicleType)
+                    );
+                    if (filteredServices.length === 0) return null;
+                    return (
+                      <select
+                        value=""
+                        onChange={(e) => {
+                          const chosen = filteredServices.find((s) => s.service_name === e.target.value);
+                          if (chosen) {
+                            setNewTitle(chosen.service_name);
+                            if (!newNotes && chosen.default_notes) {
+                              setNewNotes(chosen.default_notes);
+                            }
                           }
-                        }
-                      }}
-                      className="px-2.5 py-1 rounded-lg border border-border bg-muted/50 text-xs font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary max-w-full sm:max-w-[260px]"
-                    >
-                      <option value="">{t('quickCatalogSelect')}</option>
-                      {serviceCatalog.map((s) => (
-                        <option key={s.id} value={s.service_name}>
-                          [{s.category}] {s.service_name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
+                        }}
+                        className="px-2.5 py-1 rounded-lg border border-border bg-muted/50 text-xs font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary max-w-full sm:max-w-[260px]"
+                      >
+                        <option value="">{t('quickCatalogSelect')}</option>
+                        {filteredServices.map((s) => (
+                          <option key={s.id} value={s.service_name}>
+                            [{s.category}] {s.service_name}
+                          </option>
+                        ))}
+                      </select>
+                    );
+                  })()}
                 </div>
                 <datalist id="maintenance-service-catalog">
-                  {serviceCatalog.map((s) => (
-                    <option key={s.id} value={s.service_name} />
-                  ))}
+                  {(() => {
+                    const formVehicle = vehicles.find((v) => v.vehicle_id === newVehicleId);
+                    const formVehicleType = normalizeVehicleType(formVehicle?.vehicle_type, formVehicle?.fuel_type);
+                    return serviceCatalog
+                      .filter((s) => matchesCatalogVehicleScope(s.vehicle_type, formVehicleType))
+                      .map((s) => <option key={s.id} value={s.service_name} />);
+                  })()}
                 </datalist>
                 <input
                   type="text"
@@ -802,17 +815,27 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
               </div>
 
               {/* 批次填寫多筆零件細項 */}
-              <MaintenanceItemsEditor
-                items={newItems}
-                onChange={handleItemsChange}
-                currency={currency}
-                partCatalog={partCatalog}
-                loading={loadingEditItems}
-                onApplyTotal={(sum) => {
-                  setNewAmount(String(sum));
-                  setAmountManuallyEdited(true);
-                }}
-              />
+              {(() => {
+                const formVehicle = vehicles.find((v) => v.vehicle_id === newVehicleId);
+                const formVehicleType = normalizeVehicleType(formVehicle?.vehicle_type, formVehicle?.fuel_type);
+                const filteredParts = partCatalog.filter((p) =>
+                  matchesCatalogVehicleScope(p.vehicle_type, formVehicleType)
+                );
+                return (
+                  <MaintenanceItemsEditor
+                    items={newItems}
+                    onChange={handleItemsChange}
+                    currency={currency}
+                    partCatalog={filteredParts}
+                    vehicleType={formVehicleType}
+                    loading={loadingEditItems}
+                    onApplyTotal={(sum) => {
+                      setNewAmount(String(sum));
+                      setAmountManuallyEdited(true);
+                    }}
+                  />
+                );
+              })()}
 
               <div className="space-y-1">
                 <label className="text-xs sm:text-sm font-bold text-muted-foreground">{t('notes')}</label>

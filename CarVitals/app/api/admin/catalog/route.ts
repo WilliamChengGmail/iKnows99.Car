@@ -146,14 +146,15 @@ export const POST = withLoggedRoute(
       }
 
       const category = body.category ? String(body.category).trim() : '定期保養';
+      const vehicleType = body.vehicle_type ? String(body.vehicle_type).trim() : 'all';
       const defaultNotes = body.default_notes ? String(body.default_notes).trim() : '';
       const sortOrder = body.sort_order !== undefined && body.sort_order !== '' ? Number(body.sort_order) || 100 : 100;
       const isActive = body.is_active === false || body.is_active === 0 ? 0 : 1;
 
       const insertRes = await db.execute({
-        sql: `INSERT INTO maintenance_service_catalog (service_name, category, default_notes, is_active, sort_order)
-              VALUES (?, ?, ?, ?, ?)`,
-        args: [serviceName, category, defaultNotes, isActive, sortOrder],
+        sql: `INSERT INTO maintenance_service_catalog (service_name, category, vehicle_type, default_notes, is_active, sort_order)
+              VALUES (?, ?, ?, ?, ?, ?)`,
+        args: [serviceName, category, vehicleType, defaultNotes, isActive, sortOrder],
       });
 
       return NextResponse.json({
@@ -177,6 +178,7 @@ export const POST = withLoggedRoute(
       }
 
       const category = body.category ? String(body.category).trim() : '油品耗材';
+      const vehicleType = body.vehicle_type ? String(body.vehicle_type).trim() : 'all';
       const defaultSpec = body.default_spec ? String(body.default_spec).trim() : '';
       const defaultLifespanDate = body.default_lifespan_date ? String(body.default_lifespan_date).trim() : '';
       const defaultLifespanMileage = Number(body.default_lifespan_mileage) || 0;
@@ -186,11 +188,12 @@ export const POST = withLoggedRoute(
 
       const insertRes = await db.execute({
         sql: `INSERT INTO maintenance_part_catalog (
-          part_name, category, default_spec, default_lifespan_date, default_lifespan_mileage, default_unit_price, is_active, sort_order
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          part_name, category, vehicle_type, default_spec, default_lifespan_date, default_lifespan_mileage, default_unit_price, is_active, sort_order
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         args: [
           partName,
           category,
+          vehicleType,
           defaultSpec,
           defaultLifespanDate,
           defaultLifespanMileage,

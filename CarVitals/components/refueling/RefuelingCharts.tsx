@@ -51,7 +51,7 @@ export default function RefuelingCharts({
     const chronological = [...records].reverse();
 
     const eff = chronological
-      .filter((r) => r.fuel_efficiency > 0 && r.fuel_efficiency < 40)
+      .filter((r) => r.fuel_efficiency > 0 && r.fuel_efficiency < 120)
       .slice(-35)
       .map((r) => ({
         date: r.refuel_date?.slice(2) || '',

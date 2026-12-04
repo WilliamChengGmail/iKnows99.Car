@@ -25,7 +25,7 @@ export const GET = withLoggedRoute(
         r.total_amount, r.payment_method, r.liters, r.unit_price, r.fuel_type,
         r.is_previous_missed, r.fuel_gauge_position, r.prev_mileage, r.trip_distance,
         r.fuel_efficiency, r.cost_per_km, r.notes, r.created_at,
-        v.plate_number, v.nickname,
+        v.plate_number, v.nickname, COALESCE(v.vehicle_type, 'car_fuel') as vehicle_type,
         COALESCE((SELECT COUNT(*) FROM refueling_attachments a WHERE a.record_id = r.record_id), 0) as attachment_count
       FROM refueling_records r
       JOIN vehicles v ON r.vehicle_id = v.vehicle_id
@@ -104,8 +104,8 @@ export const GET = withLoggedRoute(
       if (r.trip_distance > 0) {
         totalDistance += r.trip_distance;
       }
-      if (r.fuel_efficiency > 0 && r.fuel_efficiency < 40) {
-        // 排除極端異常值
+      if (r.fuel_efficiency > 0 && r.fuel_efficiency < 120) {
+        // 排除極端異常值（同時兼容燃油機車 40~70 km/L 之合理高效油耗）
         efficiencySum += r.fuel_efficiency;
         efficiencyCount++;
       }

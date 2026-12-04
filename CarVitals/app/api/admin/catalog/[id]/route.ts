@@ -55,6 +55,7 @@ export const PUT = withLoggedRoute(
           UPDATE maintenance_service_catalog SET
             service_name = ?,
             category = ?,
+            vehicle_type = ?,
             default_notes = ?,
             is_active = ?,
             sort_order = ?,
@@ -64,6 +65,7 @@ export const PUT = withLoggedRoute(
         args: [
           nextName,
           body.category !== undefined ? String(body.category).trim() : String(cur.category || '定期保養'),
+          body.vehicle_type !== undefined ? String(body.vehicle_type).trim() : String(cur.vehicle_type || 'all'),
           body.default_notes !== undefined ? String(body.default_notes).trim() : String(cur.default_notes || ''),
           body.is_active !== undefined ? (body.is_active ? 1 : 0) : Number(cur.is_active),
           body.sort_order !== undefined && body.sort_order !== '' ? Number(body.sort_order) || 100 : Number(cur.sort_order || 100),
@@ -102,6 +104,7 @@ export const PUT = withLoggedRoute(
           UPDATE maintenance_part_catalog SET
             part_name = ?,
             category = ?,
+            vehicle_type = ?,
             default_spec = ?,
             default_lifespan_date = ?,
             default_lifespan_mileage = ?,
@@ -114,6 +117,7 @@ export const PUT = withLoggedRoute(
         args: [
           nextName,
           body.category !== undefined ? String(body.category).trim() : String(cur.category || '油品耗材'),
+          body.vehicle_type !== undefined ? String(body.vehicle_type).trim() : String(cur.vehicle_type || 'all'),
           body.default_spec !== undefined ? String(body.default_spec).trim() : String(cur.default_spec || ''),
           body.default_lifespan_date !== undefined ? String(body.default_lifespan_date).trim() : String(cur.default_lifespan_date || ''),
           body.default_lifespan_mileage !== undefined ? Number(body.default_lifespan_mileage) || 0 : Number(cur.default_lifespan_mileage || 0),

@@ -4,6 +4,7 @@ import { Plus, Trash2, Package, Sparkles, Calculator, Copy } from 'lucide-react'
 import { useTranslations } from 'next-intl';
 import { formatCurrency, getCurrencySymbol, type UserPreferences } from '@/lib/preferences';
 import type { PartCatalogItem } from '@/lib/catalog-helpers';
+import { type VehicleType, getSmallMaintenancePresets } from '@/lib/vehicle-types';
 
 export interface EditableMaintenanceItem {
   localId: string;
@@ -114,6 +115,7 @@ interface MaintenanceItemsEditorProps {
   onChange: (next: EditableMaintenanceItem[]) => void;
   currency: UserPreferences['currency'];
   partCatalog?: PartCatalogItem[];
+  vehicleType?: VehicleType;
   loading?: boolean;
   onApplyTotal?: (sum: number) => void;
 }
@@ -123,6 +125,7 @@ export default function MaintenanceItemsEditor({
   onChange,
   currency,
   partCatalog = [],
+  vehicleType = 'car_fuel',
   loading = false,
   onApplyTotal,
 }: MaintenanceItemsEditorProps) {
@@ -211,25 +214,9 @@ export default function MaintenanceItemsEditor({
   };
 
   const handleAppendBasicPreset = () => {
-    const presets: EditableMaintenanceItem[] = [
-      createEmptyMaintenanceItem({
-        item_name: '機油',
-        spec_detail: '5W/20',
-        lifespan_date: '6個月',
-        lifespan_mileage: '10000',
-        quantity: '4',
-      }),
-      createEmptyMaintenanceItem({
-        item_name: '機油芯',
-        lifespan_date: '1年',
-        lifespan_mileage: '10000',
-        quantity: '1',
-      }),
-      createEmptyMaintenanceItem({
-        item_name: '放油塞',
-        quantity: '1',
-      }),
-    ];
+    const presets: EditableMaintenanceItem[] = getSmallMaintenancePresets(vehicleType).map(
+      (seed) => createEmptyMaintenanceItem(seed)
+    );
     const nonBlank = items.filter((it) => !isRowBlank(it));
     onChange([...nonBlank, ...presets]);
   };
@@ -269,7 +256,7 @@ export default function MaintenanceItemsEditor({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-300 text-xs font-bold transition-colors cursor-pointer"
           >
             <Sparkles className="h-3.5 w-3.5" />
-            {t('presetBtn')}
+            {t(`presetsByType.${vehicleType}` as any)}
           </button>
           <button
             type="button"

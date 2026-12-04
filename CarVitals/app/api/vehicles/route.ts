@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { withLoggedRoute } from '@/lib/logger';
+import { normalizeVehicleType, getDefaultFuelForVehicleType } from '@/lib/vehicle-types';
 
 export const dynamic = 'force-dynamic';
 
@@ -77,13 +78,17 @@ export const POST = withLoggedRoute(
       model,
       current_mileage,
       mileage_unit = 'km',
-      fuel_type = '95無鉛汽油',
+      vehicle_type,
+      fuel_type,
       displacement,
     } = body;
 
     if (!plate_number) {
       return NextResponse.json({ error: '車牌號碼為必填項目' }, { status: 400 });
     }
+
+    const normalizedType = normalizeVehicleType(vehicle_type, fuel_type);
+    const effectiveFuelType = fuel_type ? String(fuel_type).trim() : getDefaultFuelForVehicleType(normalizedType);
 
     const db = getDb();
     const vehicle_id = `v-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
@@ -92,8 +97,8 @@ export const POST = withLoggedRoute(
       sql: `
         INSERT INTO vehicles (
           vehicle_id, user_id, plate_number, nickname, brand, model,
-          current_mileage, mileage_unit, fuel_type, displacement, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+          current_mileage, mileage_unit, vehicle_type, fuel_type, displacement, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
       `,
       args: [
         vehicle_id,
@@ -104,8 +109,9 @@ export const POST = withLoggedRoute(
         model ? model.trim() : null,
         current_mileage ? Number(current_mileage) : 0,
         mileage_unit,
-        fuel_type,
-        displacement ? String(displacement) : null,
+        normalizedType,
+        effectiveFuelType,
+        displacement ? String(displacement).trim() : null,
       ]
     });
 
@@ -139,7 +145,8 @@ export const PUT = withLoggedRoute(
       model,
       current_mileage,
       mileage_unit = 'km',
-      fuel_type = '95無鉛汽油',
+      vehicle_type,
+      fuel_type,
       displacement,
     } = body;
 
@@ -151,7 +158,7 @@ export const PUT = withLoggedRoute(
 
     // 驗證車輛是否存在與擁有權
     const checkRes = await db.execute({
-      sql: 'SELECT user_id FROM vehicles WHERE vehicle_id = ? LIMIT 1',
+      sql: 'SELECT user_id, vehicle_type, fuel_type FROM vehicles WHERE vehicle_id = ? LIMIT 1',
       args: [vehicle_id],
     });
 
@@ -159,10 +166,20 @@ export const PUT = withLoggedRoute(
       return NextResponse.json({ error: '查無此車輛檔案' }, { status: 404 });
     }
 
-    const ownerId = Number(checkRes.rows[0].user_id);
+    const existingRow = checkRes.rows[0];
+    const ownerId = Number(existingRow.user_id);
     if (user.role !== 'admin' && ownerId !== user.userId) {
       return NextResponse.json({ error: '無權限修改此車輛資料' }, { status: 403 });
     }
+
+    const normalizedType = normalizeVehicleType(
+      vehicle_type ?? (existingRow.vehicle_type as string | null),
+      fuel_type ?? (existingRow.fuel_type as string | null)
+    );
+    const effectiveFuelType =
+      fuel_type !== undefined
+        ? String(fuel_type || getDefaultFuelForVehicleType(normalizedType)).trim()
+        : String(existingRow.fuel_type || getDefaultFuelForVehicleType(normalizedType));
 
     await db.execute({
       sql: `
@@ -172,6 +189,7 @@ export const PUT = withLoggedRoute(
           model = ?,
           current_mileage = ?,
           mileage_unit = ?,
+          vehicle_type = ?,
           fuel_type = ?,
           displacement = ?,
           updated_at = datetime('now')
@@ -183,7 +201,8 @@ export const PUT = withLoggedRoute(
         model !== undefined ? (model ? String(model).trim() : null) : null,
         current_mileage !== undefined ? Number(current_mileage) : 0,
         mileage_unit || 'km',
-        fuel_type || '95無鉛汽油',
+        normalizedType,
+        effectiveFuelType,
         displacement !== undefined ? (displacement ? String(displacement).trim() : null) : null,
         vehicle_id,
       ],

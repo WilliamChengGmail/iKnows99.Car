@@ -312,8 +312,18 @@
     "modelPlaceholder": "e.g. RAV4 / Civic",
     "mileageWithUnit": "Current Mileage ({unit})",
     "mileagePlaceholder": "e.g. 45000",
-    "fuelCategory": "Fuel Type",
+    "vehicleTypeLabel": "Vehicle Type *",
+    "fuelCategory": "Fuel / Energy Type",
     "submitRegister": "Register Vehicle",
+    "filterAllTypes": "All Types",
+    "batteryCapacityLabel": "Battery / Motor Spec (Optional)",
+    "batteryCapacityPlaceholder": "e.g. 75 kWh / 7.6 kW",
+    "types": {
+      "car_fuel": "Gas/Hybrid Car",
+      "car_ev": "Electric Car (EV)",
+      "moto_fuel": "Fuel Motorcycle",
+      "moto_ev": "Electric Scooter/Moto"
+    },
     "detailModalSubtitle": "Inspect vehicle profile, update odometer, and jump to logs",
     "quickAccess": "Quick Links for This Vehicle",
     "quickMaintenanceTitle": "Maintenance",
@@ -342,6 +352,7 @@
       "柴油": "Diesel",
       "油電混合": "Hybrid",
       "純電": "Electric (EV)",
+      "換電 / 純電": "Battery Swap / EV",
       "無鉛汽油": "Unleaded"
     }
   },
@@ -415,6 +426,12 @@
       "filledBadge": "{count} filled",
       "subtitle": "Enter replaced parts and lifespan limits (e.g., \"6個月\", \"10000\" km) to power health monitoring",
       "presetBtn": "Load Minor Service Preset",
+      "presetsByType": {
+        "car_fuel": "Load Car Service Preset",
+        "car_ev": "Load EV Inspection Preset",
+        "moto_fuel": "Load Moto Service Preset",
+        "moto_ev": "Load E-Moto Service Preset"
+      },
       "addRowBtn": "Add Part Row",
       "loadingItems": "Loading existing part items...",
       "emptyHint": "No line items added yet. You may save the order total directly or click below to add parts.",
@@ -443,9 +460,13 @@
   },
   "refueling": {
     "pageLoading": "Loading refueling logs...",
-    "title": "Refueling & Fuel Economy",
-    "subtitle": "Track fuel volume, unit prices, and trip efficiency to monitor cost per distance",
-    "addRecord": "Add Refuel Log",
+    "title": "Refueling & Charging Logs",
+    "subtitle": "Track fuel volume or EV charging (kWh), unit rates, and energy efficiency",
+    "addRecord": "Add Energy Log",
+    "evEnergyLabel": "Charging / Battery Plan",
+    "evVolumeLabel": "Energy (kWh) *",
+    "evUnitPriceLabel": "Rate per kWh ({symbol})",
+    "evNotesPlaceholder": "e.g. Supercharger / Home AC / Swap Station",
     "kpiSpent": "Total Fuel Spend",
     "kpiRecordsCount": "{count} records total",
     "kpiTotalVolume": "Total Fuel Added",
@@ -506,7 +527,11 @@
       "超級柴油": "Super Diesel",
       "95無鉛汽油": "95 Unleaded",
       "98無鉛汽油": "98 Unleaded",
-      "92無鉛汽油": "92 Unleaded"
+      "92無鉛汽油": "92 Unleaded",
+      "直流快充 (DC)": "DC Fast Charge",
+      "交流慢充 (AC)": "AC Charging",
+      "換電 / 電池資費": "Battery Swap / Plan",
+      "純電": "Electric (EV)"
     },
     "paymentMethods": {
       "信用卡": "Credit Card",
@@ -786,6 +811,7 @@
       "colSort": "Order",
       "colServiceName": "Service Name",
       "colCategory": "Category",
+      "colVehicleType": "Vehicle Scope",
       "colDefaultNotes": "Default Notes",
       "colUsage": "Usage",
       "colActiveStatus": "Status",
@@ -804,6 +830,19 @@
       "placeholderServiceName": "e.g. Regular Service / Brake Inspection",
       "placeholderPartName": "e.g. Engine Oil / Brake Pads",
       "fieldCategory": "Category",
+      "fieldVehicleType": "Target Vehicle Type",
+      "allVehicleTypes": "All Vehicle Types",
+      "vehicleScopes": {
+        "all": "All Vehicles",
+        "car_fuel": "Gas/Hybrid Car",
+        "car_ev": "Electric Car (EV)",
+        "moto_fuel": "Fuel Motorcycle",
+        "moto_ev": "Electric Scooter/Moto",
+        "car": "Cars (Gas & EV)",
+        "motorcycle": "Motorcycles (Gas & EV)",
+        "ev": "All Electric (Car & Moto)",
+        "fuel": "All Fuel (Car & Moto)"
+      },
       "fieldSortOrder": "Sort Order (lower first)",
       "fieldDefaultNotes": "Default Notes",
       "placeholderDefaultNotes": "Optional note auto-filled when selected in a work order",

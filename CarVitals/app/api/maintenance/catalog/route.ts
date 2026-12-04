@@ -18,13 +18,13 @@ export const GET = withLoggedRoute(
     const db = getDb();
     const [svcRes, partRes] = await Promise.all([
       db.execute(
-        `SELECT id, service_name, category, default_notes, sort_order
+        `SELECT id, service_name, category, COALESCE(vehicle_type, 'all') as vehicle_type, default_notes, sort_order
          FROM maintenance_service_catalog
          WHERE is_active = 1
          ORDER BY sort_order ASC, id ASC`
       ),
       db.execute(
-        `SELECT id, part_name, category, default_spec, default_lifespan_date, default_lifespan_mileage, default_unit_price, sort_order
+        `SELECT id, part_name, category, COALESCE(vehicle_type, 'all') as vehicle_type, default_spec, default_lifespan_date, default_lifespan_mileage, default_unit_price, sort_order
          FROM maintenance_part_catalog
          WHERE is_active = 1
          ORDER BY sort_order ASC, id ASC`

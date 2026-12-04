@@ -11,6 +11,11 @@ import AttachmentManager from '@/components/common/AttachmentManager';
 import PendingFilesPicker from '@/components/common/PendingFilesPicker';
 import { uploadRecordAttachments } from '@/lib/image-compress';
 import {
+  normalizeVehicleType,
+  isElectricVehicle,
+  getDefaultRefuelTypeForVehicleType,
+} from '@/lib/vehicle-types';
+import {
   convertDistance,
   getDistanceUnitLabel,
   convertVolume,
@@ -26,6 +31,8 @@ interface Vehicle {
   plate_number: string;
   nickname: string;
   current_mileage: number;
+  vehicle_type?: string;
+  fuel_type?: string;
 }
 
 interface RefuelRecord {
@@ -33,6 +40,7 @@ interface RefuelRecord {
   vehicle_id: string;
   plate_number: string;
   nickname: string;
+  vehicle_type?: string;
   refuel_date: string;
   refuel_time: string;
   mileage: number;
@@ -57,8 +65,20 @@ interface Stats {
   avgCostPerKm: number;
 }
 
-const KNOWN_REFUEL_FUELS = new Set(['95無鉛', '98無鉛', '92無鉛', '超級柴油', '95無鉛汽油', '98無鉛汽油', '92無鉛汽油']);
-const KNOWN_REFUEL_PAYMENTS = new Set(['信用卡', '現金', 'LINE Pay', '加油卡', '其他']);
+const KNOWN_REFUEL_FUELS = new Set<string>([
+  '95無鉛',
+  '98無鉛',
+  '92無鉛',
+  '超級柴油',
+  '95無鉛汽油',
+  '98無鉛汽油',
+  '92無鉛汽油',
+  '直流快充 (DC)',
+  '交流慢充 (AC)',
+  '換電 / 電池資費',
+  '純電',
+]);
+const KNOWN_REFUEL_PAYMENTS = new Set<string>(['信用卡', '現金', 'LINE Pay', '加油卡', '其他']);
 
 export default function RefuelingClient({ locale }: { locale: string }) {
   const t = useTranslations('refueling');
@@ -173,6 +193,7 @@ export default function RefuelingClient({ locale }: { locale: string }) {
     setEditingRecord(null);
     const vId = selectedVehicleId || vehicles[0]?.vehicle_id || '';
     const v = vehicles.find((item) => item.vehicle_id === vId);
+    const vType = normalizeVehicleType(v?.vehicle_type, v?.fuel_type);
     setNewVehicleId(vId);
     setNewDate(new Date().toISOString().split('T')[0]);
     setNewTime('12:00');
@@ -180,7 +201,7 @@ export default function RefuelingClient({ locale }: { locale: string }) {
     setNewLiters('');
     setNewUnitPrice('');
     setNewTotalAmount('');
-    setNewFuelType('95無鉛');
+    setNewFuelType(getDefaultRefuelTypeForVehicleType(vType));
     setNewPaymentMethod('信用卡');
     setNewNotes('');
     setPendingFiles([]);
@@ -227,6 +248,10 @@ export default function RefuelingClient({ locale }: { locale: string }) {
     const v = vehicles.find((item) => item.vehicle_id === vId);
     if (v) {
       setNewMileage(String(v.current_mileage || ''));
+      if (!editingRecord) {
+        const vType = normalizeVehicleType(v.vehicle_type, v.fuel_type);
+        setNewFuelType(getDefaultRefuelTypeForVehicleType(vType));
+      }
     }
   };
 
@@ -308,7 +333,16 @@ export default function RefuelingClient({ locale }: { locale: string }) {
 
   const filteredRecords = records.filter((r) => {
     const term = searchTerm.toLowerCase();
-    return (
+    const selectedFilterVehicle = vehicles.find((v) => v.vehicle_id === selectedVehicleId);
+  const selectedFilterIsEv = selectedFilterVehicle
+    ? isElectricVehicle(selectedFilterVehicle.vehicle_type, selectedFilterVehicle.fuel_type)
+    : false;
+  const modalVehicle = vehicles.find((v) => v.vehicle_id === newVehicleId);
+  const modalIsEv =
+    isElectricVehicle(modalVehicle?.vehicle_type, modalVehicle?.fuel_type) ||
+    isElectricVehicle(editingRecord?.vehicle_type, newFuelType);
+
+  return (
       (r.plate_number && r.plate_number.toLowerCase().includes(term)) ||
       (r.nickname && r.nickname.toLowerCase().includes(term)) ||
       (r.fuel_type && r.fuel_type.toLowerCase().includes(term)) ||
@@ -325,6 +359,15 @@ export default function RefuelingClient({ locale }: { locale: string }) {
     const val = pm || '信用卡';
     return KNOWN_REFUEL_PAYMENTS.has(val) ? t(`paymentMethods.${val}` as any) : val;
   };
+
+  const selectedFilterVehicle = vehicles.find((v) => v.vehicle_id === selectedVehicleId);
+  const selectedFilterIsEv = selectedFilterVehicle
+    ? isElectricVehicle(selectedFilterVehicle.vehicle_type, selectedFilterVehicle.fuel_type)
+    : false;
+  const modalVehicle = vehicles.find((v) => v.vehicle_id === newVehicleId);
+  const modalIsEv =
+    isElectricVehicle(modalVehicle?.vehicle_type, modalVehicle?.fuel_type) ||
+    isElectricVehicle(editingRecord?.vehicle_type, newFuelType);
 
   return (
     <div className="space-y-6">
@@ -393,10 +436,16 @@ export default function RefuelingClient({ locale }: { locale: string }) {
           <div className="p-4 rounded-2xl bg-card border border-border shadow-sm">
             <div className="flex items-center justify-between text-muted-foreground text-xs font-medium">
               <span>{t('kpiTotalVolume')}</span>
-              <Fuel className="h-4 w-4 text-amber-500" />
+              {selectedFilterIsEv ? (
+                <Zap className="h-4 w-4 text-emerald-500" />
+              ) : (
+                <Fuel className="h-4 w-4 text-amber-500" />
+              )}
             </div>
             <div className="mt-2 text-2xl font-black text-foreground">
-              {convertVolume(stats.totalLiters, volUnit).toLocaleString()} <span className="text-sm font-normal">{volLabel}</span>
+              {selectedFilterIsEv
+                ? `${Number(stats.totalLiters || 0).toLocaleString()} kWh`
+                : <>{convertVolume(stats.totalLiters, volUnit).toLocaleString()} <span className="text-sm font-normal">{volLabel}</span></>}
             </div>
             <div className="mt-1 text-xs text-muted-foreground">{t('kpiVolumeDesc')}</div>
           </div>
@@ -407,11 +456,19 @@ export default function RefuelingClient({ locale }: { locale: string }) {
               <TrendingUp className="h-4 w-4 text-primary" />
             </div>
             <div className="mt-2 text-2xl font-black text-foreground flex items-baseline gap-1">
-              <span>{stats.avgEfficiency > 0 ? convertFuelEconomy(stats.avgEfficiency, ecoUnit) : '--'}</span>
-              <span className="text-sm font-normal text-muted-foreground">{ecoLabel}</span>
+              <span>
+                {stats.avgEfficiency > 0
+                  ? (selectedFilterIsEv ? stats.avgEfficiency : convertFuelEconomy(stats.avgEfficiency, ecoUnit))
+                  : '--'}
+              </span>
+              <span className="text-sm font-normal text-muted-foreground">
+                {selectedFilterIsEv ? 'km/kWh' : ecoLabel}
+              </span>
             </div>
             <div className="mt-1 text-xs text-emerald-500 font-medium">
-              {stats.avgEfficiency >= 12 ? t('ratingExcellent') : stats.avgEfficiency >= 9 ? t('ratingGood') : t('ratingNormal')}
+              {selectedFilterIsEv
+                ? (stats.avgEfficiency >= 6 ? t('ratingExcellent') : stats.avgEfficiency >= 4 ? t('ratingGood') : t('ratingNormal'))
+                : (stats.avgEfficiency >= 12 ? t('ratingExcellent') : stats.avgEfficiency >= 9 ? t('ratingGood') : t('ratingNormal'))}
             </div>
           </div>
 
@@ -473,14 +530,20 @@ export default function RefuelingClient({ locale }: { locale: string }) {
           <>
             {/* 行動端卡片列表 (< 768px) */}
             <div className="md:hidden divide-y divide-border">
-              {filteredRecords.map((r) => (
+              {filteredRecords.map((r) => {
+                const recIsEv = isElectricVehicle(r.vehicle_type, r.fuel_type);
+                return (
                 <div key={r.record_id} className="p-4 space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold text-foreground text-base">{r.plate_number}</span>
                         {r.nickname && <span className="text-xs text-muted-foreground">({r.nickname})</span>}
-                        <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-semibold">
+                        <span className={`px-2 py-0.5 rounded-md text-xs font-semibold ${
+                          recIsEv
+                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                            : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                        }`}>
                           {formatFuelLabel(r.fuel_type)}
                         </span>
                       </div>
@@ -496,7 +559,7 @@ export default function RefuelingClient({ locale }: { locale: string }) {
                       </div>
                       {r.unit_price > 0 && (
                         <div className="text-xs text-muted-foreground font-mono">
-                          {currencySymbol}{r.unit_price}/L
+                          {currencySymbol}{r.unit_price}/{recIsEv ? 'kWh' : 'L'}
                         </div>
                       )}
                     </div>
@@ -512,14 +575,16 @@ export default function RefuelingClient({ locale }: { locale: string }) {
                     <div>
                       <span className="text-muted-foreground block">{t('colVolume')}</span>
                       <span className="font-mono font-bold text-foreground">
-                        {convertVolume(Number(r.liters || 0), volUnit)} {volLabel}
+                        {recIsEv
+                          ? `${Number(r.liters || 0)} kWh`
+                          : `${convertVolume(Number(r.liters || 0), volUnit)} ${volLabel}`}
                       </span>
                     </div>
                     <div>
                       <span className="text-muted-foreground block">{t('colEfficiency')}</span>
                       <span className="font-mono font-bold text-emerald-500">
                         {r.fuel_efficiency > 0
-                          ? `${convertFuelEconomy(r.fuel_efficiency, ecoUnit)} ${ecoLabel}`
+                          ? (recIsEv ? `${r.fuel_efficiency} km/kWh` : `${convertFuelEconomy(r.fuel_efficiency, ecoUnit)} ${ecoLabel}`)
                           : '--'}
                       </span>
                     </div>
@@ -560,7 +625,8 @@ export default function RefuelingClient({ locale }: { locale: string }) {
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* 桌面／平板表格視圖 (>= 768px) */}
@@ -581,7 +647,9 @@ export default function RefuelingClient({ locale }: { locale: string }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filteredRecords.map((r) => (
+                {filteredRecords.map((r) => {
+                  const recIsEv = isElectricVehicle(r.vehicle_type, r.fuel_type);
+                  return (
                   <tr key={r.record_id} className="hover:bg-muted/30 transition-colors">
                     <td className="py-3.5 px-4 font-medium text-foreground whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
@@ -610,17 +678,23 @@ export default function RefuelingClient({ locale }: { locale: string }) {
                       )}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
-                      <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs sm:text-sm font-semibold">
+                      <span className={`px-2 py-0.5 rounded-md text-xs sm:text-sm font-semibold ${
+                        recIsEv
+                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                          : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                      }`}>
                         {formatFuelLabel(r.fuel_type)}
                       </span>
                       {r.unit_price > 0 && (
                         <div className="text-xs sm:text-sm text-muted-foreground mt-0.5 font-medium">
-                          {currencySymbol}{r.unit_price} /L
+                          {currencySymbol}{r.unit_price} /{recIsEv ? 'kWh' : 'L'}
                         </div>
                       )}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap font-bold text-foreground">
-                      {convertVolume(Number(r.liters || 0), volUnit)} {volLabel}
+                      {recIsEv
+                        ? `${Number(r.liters || 0)} kWh`
+                        : `${convertVolume(Number(r.liters || 0), volUnit)} ${volLabel}`}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <span className="font-black text-foreground">
@@ -630,7 +704,7 @@ export default function RefuelingClient({ locale }: { locale: string }) {
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       {r.fuel_efficiency > 0 ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs sm:text-sm font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                          {convertFuelEconomy(r.fuel_efficiency, ecoUnit)} {ecoLabel}
+                          {recIsEv ? `${r.fuel_efficiency} km/kWh` : `${convertFuelEconomy(r.fuel_efficiency, ecoUnit)} ${ecoLabel}`}
                         </span>
                       ) : (
                         <span className="text-xs sm:text-sm text-muted-foreground">--</span>
@@ -683,7 +757,8 @@ export default function RefuelingClient({ locale }: { locale: string }) {
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -785,31 +860,42 @@ export default function RefuelingClient({ locale }: { locale: string }) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                    {t('fuelType')}
+                    {modalIsEv ? t('evEnergyLabel') : t('fuelType')}
                   </label>
                   <select
                     value={newFuelType}
                     onChange={(e) => setNewFuelType(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm font-medium"
                   >
-                    <option value="95無鉛">{t('fuelTypes.95無鉛')}</option>
-                    <option value="98無鉛">{t('fuelTypes.98無鉛')}</option>
-                    <option value="92無鉛">{t('fuelTypes.92無鉛')}</option>
-                    <option value="超級柴油">{t('fuelTypes.超級柴油')}</option>
+                    {modalIsEv ? (
+                      <>
+                        <option value="直流快充 (DC)">{t('fuelTypes.直流快充 (DC)')}</option>
+                        <option value="交流慢充 (AC)">{t('fuelTypes.交流慢充 (AC)')}</option>
+                        <option value="換電 / 電池資費">{t('fuelTypes.換電 / 電池資費')}</option>
+                        <option value="純電">{t('fuelTypes.純電')}</option>
+                      </>
+                    ) : (
+                      <>
+                        <option value="95無鉛">{t('fuelTypes.95無鉛')}</option>
+                        <option value="98無鉛">{t('fuelTypes.98無鉛')}</option>
+                        <option value="92無鉛">{t('fuelTypes.92無鉛')}</option>
+                        <option value="超級柴油">{t('fuelTypes.超級柴油')}</option>
+                      </>
+                    )}
                   </select>
                 </div>
               </div>
 
-              {/* 公升數、單價、總額 */}
+              {/* 公升數/充電度數、單價、總額 */}
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                    {t('litersLabel', { unit: volLabel })}
+                    {modalIsEv ? t('evVolumeLabel') : t('litersLabel', { unit: volLabel })}
                   </label>
                   <input
                     type="number"
                     step="0.01"
-                    placeholder={t('litersPlaceholder')}
+                    placeholder={modalIsEv ? '35.0' : t('litersPlaceholder')}
                     value={newLiters}
                     onChange={(e) => handleLitersChange(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm font-bold text-foreground"
@@ -818,7 +904,9 @@ export default function RefuelingClient({ locale }: { locale: string }) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                    {t('unitPriceLabel', { symbol: currencySymbol })}
+                    {modalIsEv
+                      ? t('evUnitPriceLabel', { symbol: currencySymbol })
+                      : t('unitPriceLabel', { symbol: currencySymbol })}
                   </label>
                   <input
                     type="number"
@@ -868,7 +956,7 @@ export default function RefuelingClient({ locale }: { locale: string }) {
                   </label>
                   <input
                     type="text"
-                    placeholder={t('notesPlaceholder')}
+                    placeholder={modalIsEv ? t('evNotesPlaceholder') : t('notesPlaceholder')}
                     value={newNotes}
                     onChange={(e) => setNewNotes(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm"
