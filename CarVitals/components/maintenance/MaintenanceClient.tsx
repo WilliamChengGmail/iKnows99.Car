@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { Wrench, Calendar, Gauge, Plus, X, Search, ChevronRight, AlertCircle, Package, Pencil, Trash2, Paperclip } from 'lucide-react';
+import { Wrench, Calendar, Gauge, Plus, X, Search, ChevronRight, AlertCircle, Package, Pencil, Trash2, Paperclip, History, Sparkles } from 'lucide-react';
 import { usePreferences } from '@/components/PreferencesProvider';
 import { convertDistance, getDistanceUnitLabel, formatCurrency, getCurrencySymbol } from '@/lib/preferences';
 import AttachmentManager from '@/components/common/AttachmentManager';
@@ -13,9 +13,17 @@ import MaintenanceItemsEditor, {
   createEmptyMaintenanceItem,
   mapRecordItemsToEditable,
   calculateItemsSubtotalSum,
+  isMaintenanceRowBlank,
 } from './MaintenanceItemsEditor';
 import { uploadRecordAttachments } from '@/lib/image-compress';
-import type { ServiceCatalogItem, PartCatalogItem } from '@/lib/catalog-helpers';
+import {
+  getLocalizedServiceName,
+  getLocalizedServiceNotes,
+  getLocalizedCategoryName,
+  type ServiceCatalogItem,
+  type PartCatalogItem,
+  type ServiceCategoryItem,
+} from '@/lib/catalog-helpers';
 import { normalizeVehicleType, matchesCatalogVehicleScope } from '@/lib/vehicle-types';
 
 const KNOWN_PAYMENT_METHODS = new Set(['現金', '信用卡', '轉帳', '行動支付', '其他']);
@@ -38,6 +46,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
   const [vehicles, setVehicles] = useState<any[]>([]);
   const [serviceCatalog, setServiceCatalog] = useState<ServiceCatalogItem[]>([]);
   const [partCatalog, setPartCatalog] = useState<PartCatalogItem[]>([]);
+  const [serviceCategories, setServiceCategories] = useState<ServiceCategoryItem[]>([]);
   const [selectedVehicleId, setSelectedVehicleId] = useState(urlVehicleId);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -54,6 +63,9 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
   const [newDate, setNewDate] = useState(new Date().toISOString().split('T')[0]);
   const [newMileage, setNewMileage] = useState('');
   const [newTitle, setNewTitle] = useState('');
+  const [newCategory, setNewCategory] = useState('');
+  const [newSuggestedCategory, setNewSuggestedCategory] = useState('');
+  const [titleFocused, setTitleFocused] = useState(false);
   const [newAmount, setNewAmount] = useState('');
   const [newPaymentMethod, setNewPaymentMethod] = useState('現金');
   const [newNotes, setNewNotes] = useState('');
@@ -61,6 +73,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
   const [loadingEditItems, setLoadingEditItems] = useState(false);
   const [amountManuallyEdited, setAmountManuallyEdited] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [recentHistoryTemplates, setRecentHistoryTemplates] = useState<any[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -107,6 +120,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
         const data = await res.json();
         setServiceCatalog(data.services || []);
         setPartCatalog(data.parts || []);
+        setServiceCategories(data.categories || []);
       }
     } catch (e) {
       console.error(e);
@@ -153,12 +167,34 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
     }
   };
 
+  const fetchRecentHistoryForVehicle = async (vId: string) => {
+    if (!vId) {
+      setRecentHistoryTemplates([]);
+      return;
+    }
+    try {
+      const res = await fetch(`/api/maintenance?vehicleId=${encodeURIComponent(vId)}&includeItems=1&limit=5`);
+      if (res.ok) {
+        const data = await res.json();
+        const withItems = (data.records || []).filter((r: any) => Array.isArray(r.items) && r.items.length > 0).slice(0, 3);
+        setRecentHistoryTemplates(withItems);
+      }
+    } catch {
+      setRecentHistoryTemplates([]);
+    }
+  };
+
   const openCreateModal = () => {
+    const initialVId = selectedVehicleId || vehicles[0]?.vehicle_id || '';
+    const vObj = vehicles.find((v) => v.vehicle_id === initialVId);
     setEditingRecord(null);
-    setNewVehicleId(selectedVehicleId || vehicles[0]?.vehicle_id || '');
+    setNewVehicleId(initialVId);
     setNewDate(new Date().toISOString().split('T')[0]);
-    setNewMileage('');
+    setNewMileage(vObj && vObj.current_mileage ? String(vObj.current_mileage) : '');
     setNewTitle('');
+    setNewCategory(defaultCategoryName);
+    setNewSuggestedCategory('');
+    setTitleFocused(false);
     setNewAmount('');
     setAmountManuallyEdited(false);
     setNewPaymentMethod('現金');
@@ -168,6 +204,7 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
     setPendingFiles([]);
     setError('');
     setShowAddModal(true);
+    fetchRecentHistoryForVehicle(initialVId);
   };
 
   const openEditModal = async (r: any) => {
@@ -176,6 +213,9 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
     setNewDate(r.record_date ? String(r.record_date).split(' ')[0] : new Date().toISOString().split('T')[0]);
     setNewMileage(r.mileage !== undefined && r.mileage !== null ? String(r.mileage) : '');
     setNewTitle(r.title || '');
+    setNewCategory(r.category || defaultCategoryName);
+    setNewSuggestedCategory(r.suggested_category || '');
+    setTitleFocused(false);
     setNewAmount(r.total_amount !== undefined && r.total_amount !== null ? String(r.total_amount) : '');
     setAmountManuallyEdited(true);
     setNewPaymentMethod(r.payment_method || '現金');
@@ -259,6 +299,8 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
         record_date: newDate,
         mileage: newMileage ? Number(newMileage) : 0,
         title: newTitle,
+        category: newCategory,
+        suggested_category: newCategory === '其他維修' ? newSuggestedCategory.trim() : '',
         total_amount: effectiveTotal,
         payment_method: newPaymentMethod,
         notes: newNotes,
@@ -344,10 +386,68 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
     const term = searchTerm.toLowerCase();
     return (
       r.title?.toLowerCase().includes(term) ||
+      r.category?.toLowerCase().includes(term) ||
       r.plate_number?.toLowerCase().includes(term) ||
       r.nickname?.toLowerCase().includes(term)
     );
   });
+
+  const orderedServiceCategories = [...serviceCategories].sort((a, b) => {
+    const aOther = a.category_name.trim() === '其他維修' ? 1 : 0;
+    const bOther = b.category_name.trim() === '其他維修' ? 1 : 0;
+    if (aOther !== bOther) return aOther - bOther;
+    const diff = Number(b.usage_count || 0) - Number(a.usage_count || 0);
+    if (diff !== 0) return diff;
+    return Number(a.sort_order || 100) - Number(b.sort_order || 100);
+  });
+
+  const defaultCategoryName =
+    orderedServiceCategories[0]?.category_name || '定期保養';
+
+  const formatCategoryBadge = (cat?: string | null) => {
+    if (!cat) return '';
+    const found = orderedServiceCategories.find((c) => c.category_name === cat);
+    return found ? getLocalizedCategoryName(found, locale) : cat;
+  };
+
+  const applyServiceCatalogSelection = (chosen: ServiceCatalogItem) => {
+    setNewTitle(chosen.service_name);
+    const nextCat = chosen.category || defaultCategoryName;
+    setNewCategory(nextCat);
+    if (nextCat !== '其他維修') {
+      setNewSuggestedCategory('');
+    }
+    setTitleFocused(false);
+    const locNotes = getLocalizedServiceNotes(chosen, locale);
+    if (!newNotes && locNotes) {
+      setNewNotes(locNotes);
+    }
+    if (
+      !editingRecord &&
+      chosen.preset_parts &&
+      chosen.preset_parts.length > 0 &&
+      newItems.every((it) => isMaintenanceRowBlank(it))
+    ) {
+      const presetRows = chosen.preset_parts.map((pp) => {
+        const price = Number(pp.default_unit_price || 0);
+        const qty = Number(pp.default_quantity || 1) || 1;
+        const sub = price > 0 ? Math.round(price * qty * 100) / 100 : 0;
+        return createEmptyMaintenanceItem({
+          item_name: pp.part_name,
+          spec_detail: pp.default_spec || '',
+          lifespan_date: pp.default_lifespan_date || '',
+          lifespan_mileage:
+            pp.default_lifespan_mileage && Number(pp.default_lifespan_mileage) > 0
+              ? String(pp.default_lifespan_mileage)
+              : '',
+          unit_price: price > 0 ? String(price) : '',
+          quantity: String(qty),
+          subtotal: sub > 0 ? String(sub) : '',
+        });
+      });
+      handleItemsChange(presetRows);
+    }
+  };
 
   const formatPaymentLabel = (pm?: string | null) => {
     const val = pm || '現金';
@@ -445,6 +545,12 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                       <span className="text-base sm:text-lg font-black text-foreground group-hover:text-primary transition-colors">
                         {r.title}
                       </span>
+                      {r.category && (
+                        <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-300 border border-blue-500/20">
+                          {formatCategoryBadge(r.category)}
+                          {r.category === '其他維修' && r.suggested_category ? ` · ${r.suggested_category}` : ''}
+                        </span>
+                      )}
                       <span className="font-mono text-xs sm:text-sm px-2.5 py-0.5 rounded-lg bg-muted text-foreground font-bold inline-flex items-center gap-1">
                         <span>{r.plate_number}</span>
                         {r.nickname && <span className="text-muted-foreground font-medium">({r.nickname})</span>}
@@ -518,6 +624,14 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <span className="font-bold text-foreground font-mono px-2 py-0.5 rounded bg-muted">{activeRecord.plate_number}</span>
                   {activeRecord.nickname && <span>({activeRecord.nickname})</span>}
+                  {activeRecord.category && (
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-300 border border-blue-500/20">
+                      {formatCategoryBadge(activeRecord.category)}
+                      {activeRecord.category === '其他維修' && activeRecord.suggested_category
+                        ? ` · ${activeRecord.suggested_category}`
+                        : ''}
+                    </span>
+                  )}
                 </div>
                 <h3 className="text-2xl font-black text-foreground mt-1">{activeRecord.title}</h3>
                 <div className="flex flex-wrap items-center gap-4 text-sm sm:text-base text-muted-foreground mt-1.5">
@@ -695,7 +809,17 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                 <select
                   value={newVehicleId}
                   disabled={!!editingRecord}
-                  onChange={(e) => setNewVehicleId(e.target.value)}
+                  onChange={(e) => {
+                    const nextVId = e.target.value;
+                    setNewVehicleId(nextVId);
+                    if (!editingRecord) {
+                      const vObj = vehicles.find((v) => v.vehicle_id === nextVId);
+                      if (vObj && vObj.current_mileage) {
+                        setNewMileage(String(vObj.current_mileage));
+                      }
+                      fetchRecentHistoryForVehicle(nextVId);
+                    }
+                  }}
                   className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none disabled:opacity-60"
                 >
                   {vehicles.map((v) => (
@@ -705,6 +829,46 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                   ))}
                 </select>
               </div>
+
+              {!editingRecord && recentHistoryTemplates.length > 0 && (
+                <div className="rounded-xl border border-border bg-muted/25 p-3 space-y-2">
+                  <div className="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
+                    <History className="h-3.5 w-3.5 text-primary" />
+                    <span>{t('historyCloneLabel')}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {recentHistoryTemplates.map((rec) => (
+                      <button
+                        key={rec.record_id}
+                        type="button"
+                        onClick={() => {
+                          setNewTitle(rec.title || '');
+                          setNewCategory(rec.category || defaultCategoryName);
+                          setNewSuggestedCategory(rec.suggested_category || '');
+                          setNewPaymentMethod(rec.payment_method || '現金');
+                          if (rec.notes && !newNotes) setNewNotes(rec.notes);
+                          const clonedItems = mapRecordItemsToEditable(rec.items || []);
+                          setNewItems(clonedItems);
+                          const sum = calculateItemsSubtotalSum(clonedItems);
+                          if (sum > 0) {
+                            setNewAmount(String(sum));
+                            setAmountManuallyEdited(false);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-card hover:bg-primary/10 hover:border-primary/40 text-xs font-semibold text-foreground transition-colors cursor-pointer"
+                      >
+                        <span>
+                          {t('historyCloneOption', {
+                            date: String(rec.record_date || '').split(' ')[0],
+                            title: rec.title,
+                            count: rec.items?.length || 0,
+                          })}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
@@ -729,9 +893,9 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                 </div>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <label className="font-bold text-muted-foreground">{t('workOrderTitle')}</label>
+                  <label className="font-bold text-muted-foreground">{t('workOrderTitleAndCategory')}</label>
                   {(() => {
                     const formVehicle = vehicles.find((v) => v.vehicle_id === newVehicleId);
                     const formVehicleType = normalizeVehicleType(formVehicle?.vehicle_type, formVehicle?.fuel_type);
@@ -744,43 +908,173 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                         value=""
                         onChange={(e) => {
                           const chosen = filteredServices.find((s) => s.service_name === e.target.value);
-                          if (chosen) {
-                            setNewTitle(chosen.service_name);
-                            if (!newNotes && chosen.default_notes) {
-                              setNewNotes(chosen.default_notes);
-                            }
-                          }
+                          if (chosen) applyServiceCatalogSelection(chosen);
                         }}
-                        className="px-2.5 py-1 rounded-lg border border-border bg-muted/50 text-xs font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary max-w-full sm:max-w-[260px]"
+                        className="px-2.5 py-1 rounded-lg border border-border bg-muted/50 text-xs font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary max-w-full sm:max-w-[290px]"
                       >
                         <option value="">{t('quickCatalogSelect')}</option>
                         {filteredServices.map((s) => (
                           <option key={s.id} value={s.service_name}>
-                            [{s.category}] {s.service_name}
+                            [{formatCategoryBadge(s.category)}] {getLocalizedServiceName(s, locale)}
+                            {s.preset_parts && s.preset_parts.length > 0 ? ` (${s.preset_parts.length})` : ''}
                           </option>
                         ))}
                       </select>
                     );
                   })()}
                 </div>
-                <datalist id="maintenance-service-catalog">
-                  {(() => {
-                    const formVehicle = vehicles.find((v) => v.vehicle_id === newVehicleId);
-                    const formVehicleType = normalizeVehicleType(formVehicle?.vehicle_type, formVehicle?.fuel_type);
-                    return serviceCatalog
-                      .filter((s) => matchesCatalogVehicleScope(s.vehicle_type, formVehicleType))
-                      .map((s) => <option key={s.id} value={s.service_name} />);
-                  })()}
-                </datalist>
-                <input
-                  type="text"
-                  required
-                  list="maintenance-service-catalog"
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder={t('titlePlaceholder')}
-                  className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
-                />
+
+                {/* 雙欄獨立輸入：工單標題 + 主要項目（皆支援點選建議自動帶入與手動調整鍵入） */}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                  <div className="space-y-1 sm:col-span-7 relative">
+                    <label className="text-xs font-semibold text-muted-foreground">
+                      {t('workOrderTitleField')}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={newTitle}
+                      onFocus={() => setTitleFocused(true)}
+                      onBlur={() => setTimeout(() => setTitleFocused(false), 160)}
+                      onChange={(e) => setNewTitle(e.target.value)}
+                      placeholder={t('titlePlaceholder')}
+                      className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
+                    />
+                    {titleFocused && (() => {
+                      const formVehicle = vehicles.find((v) => v.vehicle_id === newVehicleId);
+                      const formVehicleType = normalizeVehicleType(formVehicle?.vehicle_type, formVehicle?.fuel_type);
+                      const q = newTitle.trim().toLowerCase();
+                      const matches = serviceCatalog
+                        .filter((s) => matchesCatalogVehicleScope(s.vehicle_type, formVehicleType))
+                        .filter(
+                          (s) =>
+                            !q ||
+                            s.service_name.toLowerCase().includes(q) ||
+                            (s.service_name_en || '').toLowerCase().includes(q) ||
+                            (s.category || '').toLowerCase().includes(q)
+                        )
+                        .slice(0, 8);
+                      if (matches.length === 0) return null;
+                      return (
+                        <div className="absolute left-0 right-0 top-full mt-1 z-50 rounded-xl border border-border bg-card shadow-2xl overflow-hidden max-h-60 overflow-y-auto divide-y divide-border">
+                          <div className="px-3 py-1.5 bg-muted/60 text-[11px] font-bold text-muted-foreground">
+                            {t('suggestedTitlesHeader')}
+                          </div>
+                          {matches.map((s) => (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                applyServiceCatalogSelection(s);
+                              }}
+                              className="w-full px-3 py-2 text-left bg-card hover:bg-muted transition-colors flex items-center justify-between gap-2 text-xs cursor-pointer"
+                            >
+                              <span className="font-bold text-foreground truncate">
+                                {getLocalizedServiceName(s, locale)}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-300 text-[11px] font-semibold shrink-0">
+                                {formatCategoryBadge(s.category)}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })()}
+                  </div>
+
+                  <div className="space-y-1 sm:col-span-5">
+                    <label className="text-xs font-semibold text-muted-foreground">
+                      {t('mainCategoryField')}
+                    </label>
+                    <select
+                      value={newCategory}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setNewCategory(val);
+                        if (val !== '其他維修') {
+                          setNewSuggestedCategory('');
+                        }
+                      }}
+                      required
+                      className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm font-medium focus:ring-2 focus:ring-primary focus:outline-none"
+                    >
+                      {orderedServiceCategories.length === 0 && (
+                        <option value="定期保養">{formatCategoryBadge('定期保養')}</option>
+                      )}
+                      {newCategory &&
+                        !orderedServiceCategories.some((c) => c.category_name === newCategory) && (
+                          <option value={newCategory}>{formatCategoryBadge(newCategory)}</option>
+                        )}
+                      {orderedServiceCategories.map((c) => (
+                        <option key={c.id} value={c.category_name}>
+                          {getLocalizedCategoryName(c, locale)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {newCategory === '其他維修' && (
+                  <div className="rounded-xl border border-amber-500/35 bg-amber-500/5 p-3 space-y-1.5 animate-in fade-in duration-150">
+                    <label className="text-xs font-bold text-amber-700 dark:text-amber-300 block">
+                      {t('suggestedCategoryField')}
+                    </label>
+                    <input
+                      type="text"
+                      value={newSuggestedCategory}
+                      onChange={(e) => setNewSuggestedCategory(e.target.value)}
+                      placeholder={t('suggestedCategoryPlaceholder')}
+                      className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-sm focus:ring-2 focus:ring-primary focus:outline-none"
+                    />
+                    <p className="text-[11px] text-muted-foreground">{t('suggestedCategoryHint')}</p>
+                  </div>
+                )}
+
+                {(() => {
+                  const matchedSvc = serviceCatalog.find(
+                    (s) => s.service_name.trim().toLowerCase() === newTitle.trim().toLowerCase()
+                  );
+                  if (!matchedSvc || !matchedSvc.preset_parts || matchedSvc.preset_parts.length === 0) return null;
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs">
+                      <span className="text-amber-700 dark:text-amber-300 font-semibold flex items-center gap-1.5">
+                        <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                        {t('servicePresetPrompt', {
+                          service: getLocalizedServiceName(matchedSvc, locale),
+                          count: matchedSvc.preset_parts.length,
+                        })}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const presetRows = matchedSvc.preset_parts!.map((pp) => {
+                            const price = Number(pp.default_unit_price || 0);
+                            const qty = Number(pp.default_quantity || 1) || 1;
+                            const sub = price > 0 ? Math.round(price * qty * 100) / 100 : 0;
+                            return createEmptyMaintenanceItem({
+                              item_name: pp.part_name,
+                              spec_detail: pp.default_spec || '',
+                              lifespan_date: pp.default_lifespan_date || '',
+                              lifespan_mileage:
+                                pp.default_lifespan_mileage && Number(pp.default_lifespan_mileage) > 0
+                                  ? String(pp.default_lifespan_mileage)
+                                  : '',
+                              unit_price: price > 0 ? String(price) : '',
+                              quantity: String(qty),
+                              subtotal: sub > 0 ? String(sub) : '',
+                            });
+                          });
+                          const nonBlank = newItems.filter((it) => !isMaintenanceRowBlank(it));
+                          handleItemsChange([...nonBlank, ...presetRows]);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-amber-500 text-white font-bold hover:bg-amber-600 transition-colors cursor-pointer shrink-0"
+                      >
+                        {t('servicePresetApplyBtn')}
+                      </button>
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -821,6 +1115,10 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                 const filteredParts = partCatalog.filter((p) =>
                   matchesCatalogVehicleScope(p.vehicle_type, formVehicleType)
                 );
+                const matchedServicePreset =
+                  serviceCatalog.find(
+                    (s) => s.service_name.trim().toLowerCase() === newTitle.trim().toLowerCase()
+                  ) || null;
                 return (
                   <MaintenanceItemsEditor
                     items={newItems}
@@ -828,6 +1126,8 @@ export default function MaintenanceClient({ locale }: { locale: string }) {
                     currency={currency}
                     partCatalog={filteredParts}
                     vehicleType={formVehicleType}
+                    locale={locale}
+                    selectedServicePreset={matchedServicePreset}
                     loading={loadingEditItems}
                     onApplyTotal={(sum) => {
                       setNewAmount(String(sum));

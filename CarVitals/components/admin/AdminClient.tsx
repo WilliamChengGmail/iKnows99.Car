@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { Shield, Users, Car, UserPlus, Check, X, ShieldAlert, RefreshCw, KeyRound, Copy, Crown, ArrowUpCircle, ArrowDownCircle, Lock, ImageIcon, Wrench, Package, ScrollText } from 'lucide-react';
+import { Shield, Users, Car, UserPlus, Check, X, ShieldAlert, RefreshCw, KeyRound, Copy, Crown, ArrowUpCircle, ArrowDownCircle, Lock, ImageIcon, Wrench, Package, ScrollText, Tags } from 'lucide-react';
 import { getEffectiveTierInfo, MEMBERSHIP_TIER_MAP, type MembershipTier } from '@/lib/membership';
 import CatalogManager from './CatalogManager';
 import SystemLogsManager from './SystemLogsManager';
@@ -18,7 +18,7 @@ export default function AdminClient({ locale }: { locale: string }) {
   const [error, setError] = useState('');
   const [accessDenied, setAccessDenied] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
-  const [activeTab, setActiveTab] = useState<'users' | 'services' | 'parts' | 'logs'>('users');
+  const [activeTab, setActiveTab] = useState<'users' | 'services' | 'parts' | 'categories' | 'logs'>('users');
   const [unresolvedAnomalyCount, setUnresolvedAnomalyCount] = useState(0);
 
   // 新增使用者表單
@@ -261,6 +261,18 @@ export default function AdminClient({ locale }: { locale: string }) {
         >
           <Package className="h-4 w-4" />
           {t('tabs.parts')}
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('categories')}
+          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-sm font-bold border-b-2 transition-colors cursor-pointer shrink-0 ${
+            activeTab === 'categories'
+              ? 'border-primary text-primary bg-primary/5'
+              : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50'
+          }`}
+        >
+          <Tags className="h-4 w-4" />
+          {t('tabs.categories')}
         </button>
         <button
           type="button"

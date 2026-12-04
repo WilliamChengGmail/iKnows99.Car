@@ -17,13 +17,17 @@ export const GET = withLoggedRoute(
 
     const { searchParams } = new URL(request.url);
     const vehicleId = searchParams.get('vehicleId');
+    const includeItems = searchParams.get('includeItems') === '1';
+    const rawLimit = Number(searchParams.get('limit'));
+    const queryLimit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 100;
     const db = getDb();
     const isAdmin = user.role === 'admin';
 
     let sql = `
       SELECT 
         r.record_id, r.vehicle_id, r.record_date, r.record_time, r.mileage,
-        r.title, r.total_amount, r.payment_method, r.notes, r.created_at,
+        r.title, COALESCE(r.category, '') as category, COALESCE(r.suggested_category, '') as suggested_category,
+        r.total_amount, r.payment_method, r.notes, r.created_at,
         v.plate_number, v.nickname,
         COUNT(i.item_id) as item_count,
         COALESCE((SELECT COUNT(*) FROM maintenance_attachments a WHERE a.record_id = r.record_id), 0) as attachment_count
@@ -50,11 +54,32 @@ export const GET = withLoggedRoute(
       sql += ' WHERE ' + whereClauses.join(' AND ');
     }
 
-    sql += ' GROUP BY r.record_id ORDER BY r.record_date DESC, r.mileage DESC LIMIT 100';
+    sql += ` GROUP BY r.record_id ORDER BY r.record_date DESC, r.mileage DESC LIMIT ${queryLimit}`;
 
     const result = await db.execute({ sql, args });
+    let records: any[] = result.rows as any[];
 
-    return NextResponse.json({ records: result.rows });
+    if (includeItems && records.length > 0) {
+      const recordIds = records.map((r) => String(r.record_id));
+      const placeholders = recordIds.map(() => '?').join(',');
+      const itemsRes = await db.execute({
+        sql: `SELECT * FROM maintenance_items WHERE record_id IN (${placeholders}) ORDER BY item_id ASC`,
+        args: recordIds,
+      });
+      const itemsByRecord = new Map<string, any[]>();
+      for (const row of itemsRes.rows as any[]) {
+        const rid = String(row.record_id);
+        const list = itemsByRecord.get(rid) || [];
+        list.push(row);
+        itemsByRecord.set(rid, list);
+      }
+      records = records.map((r) => ({
+        ...r,
+        items: itemsByRecord.get(String(r.record_id)) || [],
+      }));
+    }
+
+    return NextResponse.json({ records });
   } catch (error: any) {
     console.error('查詢維修工單失敗:', error);
     return NextResponse.json({ error: error.message || '查詢失敗' }, { status: 500 });
@@ -79,6 +104,8 @@ export const POST = withLoggedRoute(
       record_time = '00:00',
       mileage,
       title,
+      category = '',
+      suggested_category = '',
       total_amount = 0,
       payment_method = '現金',
       notes,
@@ -86,7 +113,7 @@ export const POST = withLoggedRoute(
     } = body;
 
     if (!vehicle_id || !record_date || !title) {
-      return NextResponse.json({ error: '車輛、日期與保養標題為必填項目' }, { status: 400 });
+      return NextResponse.json({ error: '車輛、日期與工單標題為必填項目' }, { status: 400 });
     }
 
     const db = getDb();
@@ -104,14 +131,17 @@ export const POST = withLoggedRoute(
     }
 
     const record_id = `mr-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const normalizedCat = category ? String(category).trim() : '';
+    const effectiveSuggestion =
+      normalizedCat === '其他維修' && suggested_category ? String(suggested_category).trim() : '';
 
     // 寫入工單主檔
     await db.execute({
       sql: `
         INSERT INTO maintenance_records (
           record_id, vehicle_id, record_date, record_time, mileage,
-          title, total_amount, payment_method, notes, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+          title, category, suggested_category, total_amount, payment_method, notes, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
       `,
       args: [
         record_id,
@@ -120,6 +150,8 @@ export const POST = withLoggedRoute(
         record_time,
         mileage ? Number(mileage) : 0,
         title.trim(),
+        normalizedCat,
+        effectiveSuggestion,
         total_amount ? Number(total_amount) : 0,
         payment_method,
         notes ? notes.trim() : null,

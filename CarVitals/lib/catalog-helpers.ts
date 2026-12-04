@@ -1,5 +1,5 @@
 // lib/catalog-helpers.ts
-// 維修項目與零件品項主檔分類與型別定義（支援汽車／電動車／機車）
+// 維修項目與零件品項主檔分類、型別與雙語顯示輔助（支援汽車／電動車／機車）
 
 export const SERVICE_CATEGORIES = [
   '定期保養',
@@ -10,7 +10,31 @@ export const SERVICE_CATEGORIES = [
   '輪胎定位',
   '外觀車體',
   '其他維修',
+  '高壓電驅系統',
+  '油水耗材更換',
+  '驗車定檢召回',
+  '美容清潔鍍膜',
+  '道路救援急修',
 ] as const;
+
+export interface ServiceCategoryItem {
+  id: number;
+  category_name: string;
+  category_name_en?: string;
+  is_active: number;
+  sort_order: number;
+  usage_count?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface CategorySuggestionItem {
+  suggested_name: string;
+  request_count: number;
+  latest_date: string;
+  sample_titles: string;
+  plates: string;
+}
 
 export const PART_CATEGORIES = [
   '油品耗材',
@@ -22,15 +46,33 @@ export const PART_CATEGORIES = [
   '工資與其他',
 ] as const;
 
+export interface ServicePresetPart {
+  part_id: number;
+  part_name: string;
+  part_name_en?: string;
+  category?: string;
+  vehicle_type?: string;
+  default_spec?: string;
+  default_spec_en?: string;
+  default_lifespan_date?: string;
+  default_lifespan_mileage?: number;
+  default_unit_price?: number;
+  default_quantity: number;
+  sort_order: number;
+}
+
 export interface ServiceCatalogItem {
   id: number;
   service_name: string;
+  service_name_en?: string;
   category: string;
   vehicle_type?: string;
   default_notes: string;
+  default_notes_en?: string;
   is_active: number;
   sort_order: number;
   usage_count?: number;
+  preset_parts?: ServicePresetPart[];
   created_at?: string;
   updated_at?: string;
 }
@@ -38,9 +80,11 @@ export interface ServiceCatalogItem {
 export interface PartCatalogItem {
   id: number;
   part_name: string;
+  part_name_en?: string;
   category: string;
   vehicle_type?: string;
   default_spec: string;
+  default_spec_en?: string;
   default_lifespan_date: string;
   default_lifespan_mileage: number;
   default_unit_price: number;
@@ -49,6 +93,57 @@ export interface PartCatalogItem {
   usage_count?: number;
   created_at?: string;
   updated_at?: string;
+}
+
+/** 依當前語系優先取得目錄項目名稱，英文別名未填寫時自動退回原名稱 */
+export function getLocalizedServiceName(
+  item: { service_name: string; service_name_en?: string | null },
+  locale: string
+): string {
+  if (locale === 'en' && item.service_name_en && item.service_name_en.trim()) {
+    return item.service_name_en.trim();
+  }
+  return item.service_name;
+}
+
+export function getLocalizedCategoryName(
+  item: { category_name: string; category_name_en?: string | null },
+  locale: string
+): string {
+  if (locale === 'en' && item.category_name_en && item.category_name_en.trim()) {
+    return item.category_name_en.trim();
+  }
+  return item.category_name;
+}
+
+export function getLocalizedServiceNotes(
+  item: { default_notes?: string | null; default_notes_en?: string | null },
+  locale: string
+): string {
+  if (locale === 'en' && item.default_notes_en && item.default_notes_en.trim()) {
+    return item.default_notes_en.trim();
+  }
+  return item.default_notes || '';
+}
+
+export function getLocalizedPartName(
+  item: { part_name: string; part_name_en?: string | null },
+  locale: string
+): string {
+  if (locale === 'en' && item.part_name_en && item.part_name_en.trim()) {
+    return item.part_name_en.trim();
+  }
+  return item.part_name;
+}
+
+export function getLocalizedPartSpec(
+  item: { default_spec?: string | null; default_spec_en?: string | null },
+  locale: string
+): string {
+  if (locale === 'en' && item.default_spec_en && item.default_spec_en.trim()) {
+    return item.default_spec_en.trim();
+  }
+  return item.default_spec || '';
 }
 
 export function inferServiceCategory(name: string): string {

@@ -101,6 +101,8 @@ export const PUT = withLoggedRoute(
       record_time,
       mileage,
       title,
+      category,
+      suggested_category,
       total_amount,
       payment_method,
       notes,
@@ -111,6 +113,15 @@ export const PUT = withLoggedRoute(
       return NextResponse.json({ error: '工單日期與標題為必填項目' }, { status: 400 });
     }
 
+    const nextCategory =
+      category !== undefined ? (category ? String(category).trim() : '') : String(record.category || '');
+    const nextSuggestedCategory =
+      nextCategory !== '其他維修'
+        ? ''
+        : suggested_category !== undefined
+        ? String(suggested_category || '').trim()
+        : String(record.suggested_category || '');
+
     await db.execute({
       sql: `
         UPDATE maintenance_records SET
@@ -118,6 +129,8 @@ export const PUT = withLoggedRoute(
           record_time = ?,
           mileage = ?,
           title = ?,
+          category = ?,
+          suggested_category = ?,
           total_amount = ?,
           payment_method = ?,
           notes = ?
@@ -128,6 +141,8 @@ export const PUT = withLoggedRoute(
         record_time ?? (record.record_time || '00:00'),
         mileage !== undefined && mileage !== '' ? Number(mileage) : 0,
         String(title).trim(),
+        nextCategory,
+        nextSuggestedCategory,
         total_amount !== undefined && total_amount !== '' ? Number(total_amount) : 0,
         payment_method ?? (record.payment_method || '現金'),
         notes !== undefined ? (notes ? String(notes).trim() : null) : record.notes,
